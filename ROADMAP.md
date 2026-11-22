@@ -1,26 +1,26 @@
 # Roadmap and status (handoff notes)
 
-*Last update: 2026-11-12. Read this first when resuming work.*
+*Last update: 2026-11-22. Read this first when resuming work.*
 
-## Paper structure (agreed with Luca, all on SPX)
+## Paper structure (final)
 
-1. **The correlation risk premium, 1996–2025.** Implied vs subsequently realized correlation, how it varies over time and across regimes.
-2. **The standard dispersion trade.** Unconditional vega-neutral straddle dispersion: performance, costs, and tests against standard risk factors.
-3. **The initial trade idea.** The pre-registered conditional rule (`PREREGISTRATION.md`), evaluated once on 2011–2025 with the kill test.
-4. **The final trade.** A more complex model built on what parts 1–3 show.
-   - *Open point:* to stay honest, part 4 must be specified and committed **before** the part-3 test is run, so both are judged on 2011–2025 once.
-   - Otherwise part 4 can only be reported as exploratory.
+1. **The correlation risk premium, 1996–2025.** Implied vs subsequently realized correlation, by period, maturity and VIX regime.
+2. **The basic dispersion trade on listed contracts.** Short SPX straddle, long top-20 straddles, delta-hedged, held to expiry; returns before and after costs, implementation choices, factor regressions.
+3. **Risks.** Tail distribution, stress episodes, worst tranches, risks not captured by the backtest.
+4. **Proposed strategy.** Correlation-weighted trade sized by richness (IC minus walk-forward HAR forecast) net of the entry-day cost hurdle; full methodology and formulas.
+5. **Investors vs market makers.** Results at mid and with 25%, 50% and 100% of the spread paid.
+6. **Correlation swaps.** Synthetic short swap, break-even dealer margin, richness rule.
+7. **Machine learning.** Walk-forward ridge regression and gradient boosting.
+8. **Appendix: pre-registered test.** Original rule and final trade, tested once on 2011–2025, both dropped.
 
 ## Status
 
-| Part | Done | Open |
-|---|---|---|
-| Data | CRSP members/weights/returns; IvyDB standardized options, vol surfaces (SPX and members), listed option quotes for the selected contracts; SPX/VIX; zero curve; Fama-French 5 + momentum | Cboe COR3M cross-check (optional) |
-| 1 | Correlation risk premium 1996–2025, by period, maturity and VIX regime: `src/premium.py` | Marshall (2009) replication; Linders-Schoutens robustness with member smiles (optional) |
-| 2 | Stylized trade with measured entry spreads, factor regressions: `src/simple_dispersion*.py`, `results/SIMPLE_DISPERSION.md` | — |
-| 3 | Listed-contract engine (`src/listed_engine.py`, `src/tranches.py`), cost threshold c, kill test run once on 2011–2025 (`src/kill_test.py`, `results/kill_test_report.txt`): **DROP** | — |
-| 4 | Pre-registered (amendment 2), ridge + GBM estimated on 1996–2010 (`src/part4_model.py`, `results/part4_frozen.json`), tested once: **DROP** | — |
-| Paper | `paper/` (LaTeX), complete draft | Review |
+| Item | Status |
+|---|---|
+| Data | Complete (CRSP, IvyDB standardized options, vol surfaces, listed option quotes, zero curve, Fama–French). |
+| Analysis | Complete for all sections above (scripts and reports listed in `README.md`). |
+| Paper | `paper/main.tex` (public, single author) compiles to `paper/main.pdf`. Co-authored versions are kept outside the repository. |
+| Optional extensions | Cboe COR3M cross-check; Marshall (2009) replication; Linders–Schoutens implied correlation from member smiles; sector-ETF long leg (needs a new WRDS extraction). |
 
 ## How to rebuild the working data
 
