@@ -62,14 +62,14 @@ def main(data: Path, res: Path):
     rows, monthly = [], {}
     for lab, f in FS.items():
         for leg, fn in [("CW", sq), ("VN", one)]:
-            tr = pd.Series({t: T.daily(t, top=20, long_mult=fn(t), spread_mult=f).sum() for t in T.entries()})
+            tr = pd.Series({t: T.daily(t, top=20, long_mult=fn(t), spread_mult=f, hedge_mult=f).sum() for t in T.entries()})
             tr = tr[(tr.index >= start) & (tr.index <= end)]
-            Db, Xb, nb = ladder_daily(T, None, start, end, cal, top=20, long_mult=fn, spread_mult=f)
+            Db, Xb, nb = ladder_daily(T, None, start, end, cal, top=20, long_mult=fn, spread_mult=f, hedge_mult=f)
             Mb = to_monthly(Db)["pnl"]
             for rname, size in rules.items():
                 z = size.reindex(tr.index).fillna(0.0)
                 on, off = tr[z > 0], tr[z == 0]
-                D, X, n = ladder_daily(T, size, start, end, cal, top=20, long_mult=fn, spread_mult=f)
+                D, X, n = ladder_daily(T, size, start, end, cal, top=20, long_mult=fn, spread_mult=f, hedge_mult=f)
                 M = to_monthly(D)["pnl"]
                 e, eb = float(X.mean()), float(Xb.mean())
                 Mbs = Mb * (e / eb)

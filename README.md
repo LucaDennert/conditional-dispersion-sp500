@@ -8,22 +8,23 @@ S&P 500 index options consistently price more correlation among the index member
 
 ## Main results
 
-Every result is reported first at mid (option spreads not paid, hedging costs paid), then for an investor paying the full quoted spread.
+Every result is reported at mid with no transaction costs, and with all costs. The costs considered, and no others: hedge fees (1 bp of traded notional for stocks, 0.5 bp for index futures), the bid/ask spread on the daily delta hedge (CRSP closing quotes; one E-mini tick for the index), and the bid/ask spread on the options.
 
-| | Desk at mid | Investor (full spread) |
+| Vol pts per quarterly tranche, 1996–2025 | Mid, no costs | All costs |
 |---|---|---|
-| Correlation risk premium (3M) | 8.5 correlation points, 95% CI 6.5–10.5 | same |
-| Correlation-weighted (long leg × √IC), top-20, held to expiry | 1.24 (CI 0.86–1.63), Sharpe 1.09 | 0.57 (CI 0.21–0.94), Sharpe 0.51 |
-| Vega-neutral dispersion, top-20, held to expiry | 1.16, Sharpe 0.76 | 0.31 (not significant), Sharpe 0.20 |
-| Short SPX straddle alone | 1.80, Sharpe 0.87 | 1.45, Sharpe 0.71 |
+| Correlation risk premium (3M) | 8.5 correlation points, 95% CI 6.5–10.5 | — |
+| Correlation-weighted (long leg × √IC), top-20, held to expiry | 1.38 (CI 1.00–1.77), Sharpe 1.21 | −0.16 (CI −0.49–0.19), Sharpe −0.14 |
+| Vega-neutral dispersion, top-20, held to expiry | 1.35, Sharpe 0.88 | −0.85 (significant), Sharpe −0.56 |
+| Short SPX straddle alone | 1.86, Sharpe 0.90 | 1.35, Sharpe 0.66 |
 
-Vol points per quarterly tranche per unit of vega, 1996–2025; Sharpe ratios of the monthly ladder.
+Sharpe ratios of the monthly ladder.
 
-- **Tails.** In the Lehman and Covid windows the correlation-weighted trade made +0.1 and −2.3 vol points per unit of vega budget at mid (−1.6 and −3.0 for the investor). A short SPX straddle lost 24 and 23 at mid, 25 and 24 for the investor.
-- **Proposed strategy.** Each tranche is sized by richness (implied correlation minus a walk-forward HAR forecast) net of the day's cost. Sharpe 0.75 at mid (0.82 trading every month), 0.23 for the investor (0.26): it uses less capital but earns the same per unit of risk.
-- **Simple level rules.** Trading only when implied correlation is above its historical mean or 75th percentile, or above the historical median or 75th percentile of realized correlation, does not beat trading every month, at mid or for the investor. Above the mean a tranche earns more (1.18 vs 0.76 at mid) but the Sharpe ratio falls (0.81 vs 0.88); 75th-percentile rules are clearly worse.
-- **Machine learning.** Walk-forward ridge regression and gradient boosting fail out of sample, at mid and for the investor.
-- **Correlation swaps.** A simulated short swap breaks even at a dealer margin of 8.5 correlation points, but only 4.8 since 2020. Here timing works: selling only when implied correlation exceeds its historical 75th percentile raises the average payoff from 7.2 to 13.1 correlation points and halves the worst loss (−17 vs −35).
+- **Costs.** Per correlation-weighted tranche: hedge fees 0.14, hedge spread 0.73 (2.32 in 1996–2002, 0.24 from 2003), option spread 0.67. About 1.5 vol points in total, as much as the premium the trade earns at mid. Over 2003–2025 alone: 0.84 at mid, −0.08 with all costs.
+- **Tails.** In the Lehman and Covid windows the correlation-weighted trade made +0.3 and −2.2 vol points per unit of vega budget at mid. A short SPX straddle lost 24 and 23.
+- **Simple level rules** (IC above its historical mean or 75th percentile, or above the historical median or 75th percentile of realized correlation): no improvement at mid (Sharpe 0.91, 0.39, 1.02, 0.93 vs 1.01 every month). With all costs the historical-mean rule breaks even (Sharpe 0.04 vs −0.17, p = 0.10).
+- **Proposed strategy** (richness sizing with a cost hurdle): Sharpe 0.87 at mid (0.96 every month); with all costs −0.02 (−0.15 every month), not significant.
+- **Machine learning.** Walk-forward ridge regression and gradient boosting fail out of sample.
+- **Correlation swaps.** Break-even dealer margin 8.5 correlation points (4.8 since 2020). Selling only when IC exceeds its historical 75th percentile raises the average payoff from 7.2 to 13.1 and halves the worst loss.
 - **Pre-registered timing test (2011–2025).** Dropped; see `results/kill_test_report.txt`.
 
 ## Structure
@@ -47,7 +48,8 @@ Run from the repository root with `DATA` = working-data folder and `RAW` = raw W
 | P&L engine | `src/listed_engine.py DATA [exit10\|expiry]`, `src/tranches.py`, `src/ladder.py` | daily P&L per straddle and tranche |
 | Basic trade, costs, tails, stress | `src/basic_trade.py` | `results/basic_trade_report.txt` |
 | Proposed (richness) strategy | `src/richness.py`, `src/proposed_strategy.py` | `results/richness_report.txt`, `results/proposed_strategy.json` |
-| Mid-first tables and figures | `src/mid_tables.py`, `src/mid_figures.py` | `results/mid_tables_report.txt` |
+| Hedge bid/ask spread | `src/hedge_spread.py DATA RAW` | column `hsp` in the engine legs |
+| Tables at mid and with all costs, cost decomposition, figures | `src/mid_tables.py`, `src/mid_figures.py`, `src/paper_tables.py` | `results/mid_tables_report.txt`, `results/key_numbers.json`, `paper/tables/` |
 | Level rules (IC vs historical IC / RC thresholds) | `src/ic_threshold.py` | `results/ic_threshold_report.txt` |
 | Investor vs market maker | `src/spread_scenarios.py` | `results/spread_scenarios_report.txt` |
 | Correlation swaps | `src/corr_swap.py` | `results/corr_swap_report.txt` |

@@ -1,0 +1,22 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Walk-forward machine-learning timing of the correlation-weighted trade, 2003--2025, at mid (no costs) and with all costs. Monthly ladder P\&L per unit of vega budget; comparisons as in Table~\ref{tab:rich}. The last column is the out-of-sample correlation between predicted and realized tranche P\&L.}
+  \label{tab:ml}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrcrrrr}
+    \toprule
+    Strategy & Vega & Mean & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & Corr(forecast, outcome) \\
+    \midrule
+    \multicolumn{8}{l}{\textit{Panel A: mid (no costs)}} \\
+    Every month & 1.16 & 0.278 & 0.86 [0.47, 1.30] & 7.5 &  &  &  \\
+    Ridge regression & 0.82 & 0.157 & 0.61 [0.21, 1.04] & 7.2 & $-$0.25 & 0.99 & $-$0.12 \\
+    Gradient-boosted trees & 0.42 & 0.081 & 0.57 [0.18, 1.00] & 3.3 & $-$0.28 & 0.98 & $-$0.04 \\
+    \midrule
+    \multicolumn{8}{l}{\textit{Panel B: all costs}} \\
+    Every month & 1.16 & $-$0.026 & $-$0.08 [$-$0.46, 0.31] & 24.5 &  &  &  \\
+    Ridge regression & 0.31 & $-$0.045 & $-$0.32 [$-$0.68, 0.06] & 12.8 & $-$0.24 & 0.91 & 0.02 \\
+    Gradient-boosted trees & 0.26 & 0.002 & 0.02 [$-$0.37, 0.42] & 4.3 & +0.10 & 0.29 & 0.06 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

@@ -1,0 +1,22 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{The proposed strategy against alternatives, April 2000--August 2025, at mid (no costs) and with all costs (hedge fees, hedge spread, option spread; the hurdle uses the same costs). Monthly ladder P\&L in vol points per unit of vega budget. ``Vega'' is the average share of the budget in use; ``per unit vega'' divides the mean by it. Crash results are cumulative over the Lehman (September--November 2008) and Covid (mid-February to mid-April 2020) windows.}
+  \label{tab:proposed}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrcrrrr}
+    \toprule
+    Strategy & Vega & Mean & Per unit vega & Sharpe [95\% CI] & Max DD & Worst month & Lehman & Covid \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel A: mid (no costs)}} \\
+    Proposed (richness-sized, CW, top-20) & 0.80 & 0.223 & 0.278 & 0.87 [0.52, 1.24] & 6.5 & $-$3.1 & +0.5 & $-$1.7 \\
+    Same trade every month, full size & 1.17 & 0.325 & 0.279 & 0.96 [0.58, 1.34] & 7.5 & $-$3.3 & +0.3 & $-$2.2 \\
+    Short SPX straddle alone, every month & 1.17 & 0.560 & 0.480 & 0.82 [0.30, 1.55] & 27.2 & $-$18.7 & $-$23.9 & $-$23.3 \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel B: all costs}} \\
+    Proposed (richness-sized, CW, top-20) & 0.43 & $-$0.004 & $-$0.009 & $-$0.02 [$-$0.39, 0.36] & 8.3 & $-$3.1 & +0.1 & $-$2.4 \\
+    Same trade every month, full size & 1.17 & $-$0.053 & $-$0.046 & $-$0.15 [$-$0.53, 0.22] & 36.5 & $-$4.1 & $-$2.6 & $-$3.2 \\
+    Short SPX straddle alone, every month & 1.17 & 0.400 & 0.343 & 0.59 [0.11, 1.26] & 28.9 & $-$18.8 & $-$25.2 & $-$23.6 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

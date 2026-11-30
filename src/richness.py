@@ -107,7 +107,8 @@ def main(data: Path, res: Path):
 
     strategies = {}
     for leg, fn in [("vega-neutral", one), ("sqrt(IC)", sqrt_ic)]:
-        # expected hedging cost: mean over tranches already closed at t (same leg weighting)
+        # expected hedging cost (fees + hedge bid/ask spread): mean over the last 12 tranches already
+        # closed at t (same leg weighting), so that the estimate follows the fall in spreads
         ent = entry_costs(T, 20, fn)
         hist = []
         for t in T.entries():
@@ -115,8 +116,8 @@ def main(data: Path, res: Path):
             n = T.daily(t, top=20, long_mult=fn(t))
             hist.append((t, g.index[-1], float(g.sum() - n.sum()) - ent[t]))
         hist = pd.DataFrame(hist, columns=["date", "exit", "hedge"]).set_index("date")
-        exp_hedge = pd.Series({t: (hist[hist.exit < t].hedge.mean() if (hist.exit < t).sum() >= 12 else 0.2)
-                               for t in fc.index})
+        exp_hedge = pd.Series({t: (hist[hist.exit < t].hedge.iloc[-12:].mean() if (hist.exit < t).sum() >= 12
+                                   else hist.hedge.iloc[:12].mean()) for t in fc.index})
         fc[f"exp_hedge_{leg}"] = exp_hedge
         cost = ent.reindex(fc.index) + exp_hedge
         c = cost / 100 * conv
@@ -212,14 +213,14 @@ def main(data: Path, res: Path):
         ax.plot(m.index.to_timestamp(), m.cumsum(), color=c, ls=ls, lw=1.6 if "Richness" in s else 1.0, label=s)
     ax.axvline(pd.Timestamp("2011-01-01"), color="black", lw=0.6, ls=":")
     ax.axhline(0, color="black", lw=0.5)
-    ax.set_ylabel("Cumulative net P&L, vol pts per unit of vega budget")
+    ax.set_ylabel("Cumulative P&L with all costs, vol pts per unit of vega budget")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout(); fig.savefig(res / "fig_richness_cumulative.png", dpi=150)
 
     fig, ax = plt.subplots(figsize=(6, 3.8))
     xx = np.arange(len(quint))
-    ax.bar(xx - 0.2, quint.gross, 0.4, label="Gross", color="C2")
-    ax.bar(xx + 0.2, quint.net, 0.4, label="Net", color="C0")
+    ax.bar(xx - 0.2, quint.gross, 0.4, label="Mid, no costs", color="C2")
+    ax.bar(xx + 0.2, quint.net, 0.4, label="All costs", color="C0")
     ax.set_xticks(xx); ax.set_xticklabels(quint.index, fontsize=8)
     ax.axhline(0, color="black", lw=0.5)
     ax.set_ylabel("Average P&L per tranche (vol pts)")

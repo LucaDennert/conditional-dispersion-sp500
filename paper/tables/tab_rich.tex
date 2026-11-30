@@ -1,0 +1,28 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Richness strategies against trading every month (walk-forward, April 2000--August 2025), at mid (no costs) and with all costs, with the hurdle computed from the same costs. $\Delta$SR and $p$: Sharpe difference against trading every month rescaled to the same average vega, one-sided block-bootstrap $p$-value. DD ratio: maximum drawdown relative to that benchmark.}
+  \label{tab:rich}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llrrcrrrr}
+    \toprule
+    Sizing & Strategy & Vega & Mean & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & DD ratio \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel A: mid (no costs)}} \\
+    Vega-neutral & Every month & 1.17 & 0.270 & 0.56 [0.18, 0.90] & 16.1 &  &  &  \\
+     & Richness, continuous & 0.80 & 0.152 & 0.43 [0.05, 0.78] & 14.1 & $-$0.12 & 0.89 & 1.28 \\
+     & Richness, binary & 1.04 & 0.184 & 0.42 [0.04, 0.78] & 16.1 & $-$0.13 & 0.94 & 1.12 \\
+    Correlation-weighted & Every month & 1.17 & 0.325 & 0.96 [0.58, 1.34] & 7.5 &  &  &  \\
+     & Richness, continuous (proposed) & 0.80 & 0.223 & 0.87 [0.52, 1.24] & 6.5 & $-$0.09 & 0.80 & 1.26 \\
+     & Richness, binary & 1.04 & 0.262 & 0.82 [0.46, 1.19] & 7.5 & $-$0.13 & 0.95 & 1.12 \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel B: all costs}} \\
+    Vega-neutral & Every month & 1.17 & $-$0.262 & $-$0.53 [$-$0.99, $-$0.14] & 100.0 &  &  &  \\
+     & Richness, continuous & 0.33 & $-$0.046 & $-$0.28 [$-$0.65, 0.09] & 21.1 & 0.25 & 0.09 & 0.74 \\
+     & Richness, binary & 0.63 & $-$0.044 & $-$0.14 [$-$0.58, 0.23] & 30.3 & 0.39 & 0.00 & 0.56 \\
+    Correlation-weighted & Every month & 1.17 & $-$0.053 & $-$0.15 [$-$0.53, 0.22] & 36.5 &  &  &  \\
+     & Richness, continuous (proposed) & 0.43 & $-$0.004 & $-$0.02 [$-$0.39, 0.36] & 8.3 & 0.13 & 0.21 & 0.62 \\
+     & Richness, binary & 0.79 & 0.002 & 0.01 [$-$0.36, 0.37] & 13.7 & 0.16 & 0.09 & 0.56 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

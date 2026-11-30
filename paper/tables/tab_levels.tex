@@ -1,0 +1,34 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Level rules for the correlation-weighted trade, April 1999--August 2025, at mid (no costs) and with all costs (hedge fees, hedge spread, option spread). A full tranche is opened only when $\mathrm{IC}_t$ exceeds the threshold. ``Historical'' thresholds use data up to $t$ only; ``full-sample'' thresholds (italics) use 1996--2025 data (look-ahead, in-sample benchmark). Per-tranche means in vol points per unit vega (95\% CI); Sharpe ratios, drawdowns and crash results for the monthly ladder per unit of vega budget. $\Delta$SR and $p$ as in Table~\ref{tab:rich}.}
+  \label{tab:levels}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrcrcrrrrr}
+    \toprule
+    Rule & Traded & Mean if traded [95\% CI] & Mean if not & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & Lehman & Covid \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel A: mid (no costs)}} \\
+    Every month & 100\% & 1.08 [0.72, 1.45] &  & 1.01 [0.66, 1.39] & 7.5 &  &  & 0.3 & $-$2.2 \\
+    IC $>$ historical IC mean & 45\% & 1.32 [0.85, 1.78] & 0.89 & 0.91 [0.55, 1.26] & 5.1 & $-$0.11 & 0.74 & 2.1 & $-$1.1 \\
+    IC $>$ historical IC 75th pct & 22\% & 0.79 [0.19, 1.39] & 1.17 & 0.39 [0.02, 0.75] & 4.2 & $-$0.63 & 1.00 & $-$1.0 & $-$1.1 \\
+    IC $>$ historical RC median & 83\% & 1.16 [0.80, 1.53] & 0.67 & 1.02 [0.68, 1.37] & 6.1 & +0.01 & 0.47 & 0.3 & $-$2.2 \\
+    IC $>$ historical RC 75th pct & 61\% & 1.25 [0.85, 1.65] & 0.82 & 0.93 [0.59, 1.29] & 5.1 & $-$0.08 & 0.74 & 0.3 & $-$2.0 \\
+    \textit{IC $>$ full-sample IC mean} & 48\% & 1.28 [0.83, 1.73] & 0.90 & 0.91 [0.54, 1.28] & 5.1 & $-$0.10 & 0.74 & 0.2 & $-$2.0 \\
+    \textit{IC $>$ full-sample IC 75th pct} & 23\% & 0.88 [0.28, 1.46] & 1.14 & 0.46 [0.09, 0.81] & 4.1 & $-$0.56 & 1.00 & $-$1.0 & $-$1.1 \\
+    \textit{IC $>$ full-sample RC median} & 76\% & 1.18 [0.81, 1.54] & 0.79 & 1.00 [0.66, 1.36] & 5.1 & $-$0.02 & 0.56 & 0.3 & $-$2.2 \\
+    \textit{IC $>$ full-sample RC 75th pct} & 49\% & 1.26 [0.82, 1.70] & 0.91 & 0.90 [0.54, 1.27] & 5.1 & $-$0.11 & 0.76 & 0.4 & $-$2.0 \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel B: all costs}} \\
+    Every month & 100\% & $-$0.18 [$-$0.55, 0.17] &  & $-$0.17 [$-$0.52, 0.20] & 36.5 &  &  & $-$2.6 & $-$3.2 \\
+    IC $>$ historical IC mean & 45\% & 0.06 [$-$0.45, 0.56] & $-$0.37 & 0.04 [$-$0.34, 0.43] & 17.0 & +0.21 & 0.10 & $-$0.5 & $-$1.9 \\
+    IC $>$ historical IC 75th pct & 22\% & $-$0.62 [$-$1.29, 0.04] & $-$0.05 & $-$0.30 [$-$0.67, 0.10] & 21.7 & $-$0.14 & 0.75 & $-$2.7 & $-$1.9 \\
+    IC $>$ historical RC median & 83\% & $-$0.15 [$-$0.54, 0.22] & $-$0.35 & $-$0.13 [$-$0.47, 0.23] & 33.8 & +0.04 & 0.35 & $-$2.6 & $-$3.2 \\
+    IC $>$ historical RC 75th pct & 61\% & $-$0.13 [$-$0.55, 0.28] & $-$0.25 & $-$0.10 [$-$0.44, 0.25] & 24.1 & +0.07 & 0.31 & $-$2.6 & $-$3.0 \\
+    \textit{IC $>$ full-sample IC mean} & 48\% & 0.05 [$-$0.42, 0.51] & $-$0.39 & 0.04 [$-$0.33, 0.41] & 17.0 & +0.20 & 0.11 & $-$1.6 & $-$3.0 \\
+    \textit{IC $>$ full-sample IC 75th pct} & 23\% & $-$0.46 [$-$1.13, 0.19] & $-$0.09 & $-$0.24 [$-$0.62, 0.16] & 19.8 & $-$0.07 & 0.64 & $-$2.7 & $-$1.9 \\
+    \textit{IC $>$ full-sample RC median} & 76\% & $-$0.03 [$-$0.42, 0.34] & $-$0.64 & $-$0.03 [$-$0.36, 0.32] & 23.4 & +0.14 & 0.12 & $-$2.6 & $-$3.2 \\
+    \textit{IC $>$ full-sample RC 75th pct} & 49\% & 0.03 [$-$0.44, 0.50] & $-$0.39 & 0.02 [$-$0.34, 0.40] & 16.7 & +0.19 & 0.12 & $-$1.6 & $-$3.0 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

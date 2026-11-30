@@ -1,0 +1,17 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{From mid to all costs: mean P\&L per tranche (vol points per unit of vega), 1996--2025, and the cost of each component. Hedge fees: 1\,bp (stocks) and 0.5\,bp (index) of the notional traded to rebalance the delta hedge. Hedge spread: half the bid/ask spread on the same notional, from CRSP closing quotes of each stock on each day and one E-mini tick (0.25 index points) for the index. Option spread: half the quoted bid/ask spread of each straddle at entry (and at exit when closing before expiry). The last four columns split the two spread costs between 1996--2002 and 2003--2025. VN = vega-neutral, CW = correlation-weighted, top-20 names.}
+  \label{tab:costs}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    & & \multicolumn{3}{c}{Costs, 1996--2025} & & \multicolumn{2}{c}{1996--2002} & \multicolumn{2}{c}{2003--2025} \\ \cmidrule(lr){3-5}\cmidrule(lr){7-8}\cmidrule(lr){9-10} Strategy & Mid (no costs) & Hedge fees & Hedge spread & Option spread & All costs & Hedge spr. & Option spr. & Hedge spr. & Option spr. \\
+    \midrule
+    Dispersion VN, to expiry & 1.35 & $-$0.19 & $-$1.15 & $-$0.86 & $-$0.85 & $-$3.87 & $-$1.45 & $-$0.32 & $-$0.67 \\
+    Dispersion CW, to expiry & 1.38 & $-$0.14 & $-$0.73 & $-$0.67 & $-$0.16 & $-$2.32 & $-$1.07 & $-$0.24 & $-$0.55 \\
+    Dispersion VN, exit early & 1.29 & $-$0.18 & $-$1.10 & $-$1.64 & $-$1.62 & $-$3.69 & $-$2.53 & $-$0.31 & $-$1.36 \\
+    Short SPX straddle & 1.85 & $-$0.06 & $-$0.10 & $-$0.35 & 1.35 & $-$0.15 & $-$0.45 & $-$0.09 & $-$0.32 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

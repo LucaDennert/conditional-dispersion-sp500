@@ -1,12 +1,12 @@
-"""Investor vs desk: results under different execution costs.
+"""Results from mid without transaction costs to all costs.
 
-Scenario f = fraction of the quoted half-spread paid on each option trade:
-  f = 1    price-taker (investor): buys at the ask, sells at the bid
-  f = 0.5  execution halfway to mid (e.g. working orders, some internalization)
-  f = 0.25 market-making desk crossing little of the spread
-  f = 0    execution at mid (gross of option spreads)
-Delta-hedging costs are always paid. For the proposed strategy the cost hurdle is recomputed with
-the same f, so a cheaper trader also has a lower hurdle.
+Costs: hedge fees (1 bp stocks / 0.5 bp index of traded hedge notional), hedge bid/ask spread
+(CRSP closing quotes for stocks, one E-mini tick for the index), option bid/ask spread.
+Scenarios (key = fraction f of the option half-spread paid):
+  "No costs"  everything at mid, no fees: the standard gross result
+  f = 0       hedge fees and hedge spread paid, options at mid
+  f = 0.25, 0.5, 1  hedge costs paid and a fraction f of the option half-spread (1 = all costs)
+For the proposed strategy the cost hurdle is recomputed with the same costs.
 Run: python -m src.spread_scenarios DATA_DIR RESULTS_DIR
 """
 import json
@@ -24,11 +24,11 @@ from src.ladder import ladder_daily, to_monthly
 from src.richness import entry_costs
 from src.stats import block_bootstrap_ci, max_drawdown, sharpe
 
-FS = [1.0, 0.5, 0.25, 0.0]
+FS = [1.0, 0.5, 0.25, 0.0, -1.0]          # -1.0 = no costs at all
 
 
-def tranche_series(T, f, **kw):
-    return pd.Series({t: T.daily(t, spread_mult=f, **kw).sum() for t in T.entries()})
+def ck(f):
+    return dict(spread_mult=0.0, hedge_mult=0.0) if f < 0 else dict(spread_mult=f, hedge_mult=1.0)
 
 
 def main(data: Path, res: Path):
@@ -55,21 +55,21 @@ def main(data: Path, res: Path):
                 k = dict(kw)
                 if k.get("long_mult") == "sq":
                     k["long_mult"] = sq(t)
-                vals[t] = TT.daily(t, spread_mult=f, **k).sum()
+                vals[t] = TT.daily(t, **ck(f), **k).sum()
             x = pd.Series(vals)
             lo, hi = block_bootstrap_ci(x.values, np.mean, block=3)
             k2 = dict(kw); 
             if k2.get("long_mult") == "sq":
                 k2["long_mult"] = sq
-            D, X, _ = ladder_daily(TT, None, "1996-01-01", "2025-08-29", cal, spread_mult=f, **k2)
+            D, X, _ = ladder_daily(TT, None, "1996-01-01", "2025-08-29", cal, **ck(f), **k2)
             m = to_monthly(D)["pnl"]
             rows.append({"strategy": name, "f": f, "mean": x.mean(), "ci_lo": lo, "ci_hi": hi,
                          "mean_2011_2025": x.loc["2011":].mean(), "sharpe": sharpe(m.values), "maxDD": max_drawdown(m.values)})
     # short SPX straddle alone
     for f in FS:
-        x = pd.Series({t: T.daily(t, top=20, spread_mult=f, legs=True)["short"].sum() for t in T.entries()})
+        x = pd.Series({t: T.daily(t, top=20, **ck(f), legs=True)["short"].sum() for t in T.entries()})
         lo, hi = block_bootstrap_ci(x.values, np.mean, block=3)
-        D, X, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, spread_mult=f)
+        D, X, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, **ck(f))
         m = to_monthly(D)["short"]
         rows.append({"strategy": "Short SPX straddle alone", "f": f, "mean": x.mean(), "ci_lo": lo, "ci_hi": hi,
                      "mean_2011_2025": x.loc["2011":].mean(), "sharpe": sharpe(m.values), "maxDD": max_drawdown(m.values)})
@@ -82,10 +82,10 @@ def main(data: Path, res: Path):
     prow = []
     a, b = fc.index[0], "2025-08-29"
     for f in FS:
-        c = (f * ent + hedge) / 100 * conv
+        c = (max(f, 0) * ent + (0 if f < 0 else 1) * hedge) / 100 * conv
         size = ((fc.richness - c) / fc.rmse).clip(lower=0, upper=1)
-        D, X, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sq, spread_mult=f)
-        Db, Xb, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=sq, spread_mult=f)
+        D, X, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sq, **ck(f))
+        Db, Xb, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=sq, **ck(f))
         m, mb = to_monthly(D)["pnl"], to_monthly(Db)["pnl"]
         lo, hi = block_bootstrap_ci(m.values, sharpe, block=3)
         prow.append({"f": f, "avg_vega": float(X.mean()), "mean_month": float(m.mean()), "per_unit_vega": float(m.mean() / X.mean()),
@@ -104,11 +104,14 @@ def main(data: Path, res: Path):
     for name, c in [("Short SPX straddle alone", "C3"), ("Correlation-weighted, top-20, to expiry", "C0"),
                     ("Vega-neutral, top-20, to expiry", "C2"), ("Vega-neutral, top-20, exit 10 days early", "C7")]:
         d = tab.loc[name]
-        ax.plot([1 - f for f in d.index], d["mean"], marker="o", color=c, label=name)
-        ax.fill_between([1 - f for f in d.index], d["ci_lo"], d["ci_hi"], color=c, alpha=0.12)
+        d = d.loc[[-1.0, 0.0, 0.25, 0.5, 1.0]]
+        xs = [0, 1, 2, 3, 4]
+        ax.plot(xs, d["mean"], marker="o", color=c, label=name)
+        ax.fill_between(xs, d["ci_lo"], d["ci_hi"], color=c, alpha=0.12)
     ax.axhline(0, color="black", lw=0.5)
-    ax.set_xticks([0, 0.5, 0.75, 1.0]); ax.set_xticklabels(["Investor\n(pays full spread)", "Pays half", "Pays a quarter", "Desk at mid"], fontsize=8)
-    ax.set_ylabel("Net P&L per tranche (vol pts per unit vega)")
+    ax.set_xticks(xs); ax.set_xticklabels(["Mid,\nno costs", "Hedge costs,\noptions at mid", "+ 1/4 option\nspread",
+                                           "+ 1/2 option\nspread", "All costs"], fontsize=7.5)
+    ax.set_ylabel("P&L per tranche (vol pts per unit vega)")
     ax.legend(frameon=False, fontsize=7)
     fig.tight_layout(); fig.savefig(res / "fig_spread_scenarios.png", dpi=150)
 

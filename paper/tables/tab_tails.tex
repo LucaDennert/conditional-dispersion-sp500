@@ -1,0 +1,24 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Distribution of P\&L per tranche (vol points per unit vega), ladder Sharpe ratios and drawdowns (per unit of vega budget), at mid (no costs) and with all costs (hedge fees, hedge spread, option spread). VaR and CVaR are losses: CVaR$_{5\%}$ is the average loss in the worst 5\% of tranches.}
+  \label{tab:tails}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    & Mean & S.d. & Skew & VaR$_{5\%}$ & CVaR$_{5\%}$ & CVaR$_{1\%}$ & Worst & Sharpe (ladder) & Worst month & Max DD \\
+    \midrule
+    \multicolumn{11}{l}{\textit{Panel A: mid (no costs)}} \\
+    Short SPX straddle alone & 1.85 & 5.03 & $-$1.76 & 5.6 & 12.3 & 23.7 & $-$27.7 & 0.90 & $-$18.7 & 27.2 \\
+    Long top-20 straddles alone & $-$0.51 & 6.60 & 1.96 & 8.8 & 11.4 & 15.2 & $-$17.9 & $-$0.19 & $-$11.7 & 126.1 \\
+    Dispersion, vega-neutral & 1.35 & 3.92 & 1.02 & 4.1 & 5.6 & 8.2 & $-$9.0 & 0.88 & $-$4.0 & 16.1 \\
+    Dispersion, correlation-weighted & 1.38 & 2.92 & 0.43 & 3.4 & 4.8 & 6.4 & $-$6.8 & 1.21 & $-$3.5 & 7.5 \\
+    \midrule
+    \multicolumn{11}{l}{\textit{Panel B: all costs}} \\
+    Short SPX straddle alone & 1.35 & 4.99 & $-$1.85 & 6.0 & 12.9 & 24.0 & $-$28.0 & 0.66 & $-$18.8 & 28.9 \\
+    Long top-20 straddles alone & $-$2.20 & 6.57 & 1.84 & 11.3 & 14.1 & 18.1 & $-$20.3 & $-$0.82 & $-$12.4 & 267.9 \\
+    Dispersion, vega-neutral & $-$0.85 & 3.79 & $-$0.07 & 6.7 & 9.5 & 14.3 & $-$20.5 & $-$0.56 & $-$7.5 & 112.6 \\
+    Dispersion, correlation-weighted & $-$0.16 & 2.78 & $-$0.41 & 4.8 & 7.1 & 9.6 & $-$12.0 & $-$0.14 & $-$5.0 & 36.5 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

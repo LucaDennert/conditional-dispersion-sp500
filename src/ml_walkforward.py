@@ -41,7 +41,7 @@ def main(data: Path, res: Path, fs: float = 1.0):
     X["richness"] = fc.richness
     X["entry_cost"] = fs * entry_costs(T, 20, sqrt_ic)
     X = X[feats].dropna()
-    y = pd.Series({t: T.daily(t, top=20, long_mult=sqrt_ic(t), spread_mult=fs).sum() for t in T.entries()})
+    y = pd.Series({t: T.daily(t, top=20, long_mult=sqrt_ic(t), spread_mult=fs, hedge_mult=fs).sum() for t in T.entries()})
     ex = pd.Series({t: T.E[t]["dates"][-1] for t in T.entries()})
     d = X.join(y.rename("y")).join(ex.rename("exit")).dropna(subset=feats)
 
@@ -78,14 +78,14 @@ def main(data: Path, res: Path, fs: float = 1.0):
                 ms[name][t] = m
     out_rows = []
     a, b = "2003-01-01", "2025-08-29"
-    Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs)
+    Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs, hedge_mult=fs)
     r0 = evaluate(Db, Xb, Db, Xb, "Unconditional (main trade)"); r0["tranches"] = nb
     out_rows.append(r0)
     diag = {}
     for name in ["ridge", "gbm"]:
         p = pd.Series(preds[name]); m = pd.Series(ms[name])
         size = (p / m.where(m > 0)).clip(lower=0, upper=1).fillna(0.0)
-        D, Xx, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs)
+        D, Xx, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs, hedge_mult=fs)
         r = evaluate(D, Xx, Db, Xb, f"ML timing: {name}"); r["tranches"] = n
         out_rows.append(r)
         j = pd.DataFrame({"p": p, "y": y}).dropna()

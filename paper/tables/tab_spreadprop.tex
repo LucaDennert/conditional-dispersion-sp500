@@ -1,0 +1,18 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{The proposed strategy (Section~\ref{sec:timing}) as costs are added, April 2000--August 2025, with the cost hurdle recomputed from the costs paid. Monthly ladder per unit of vega budget. ``Every month'' is the correlation-weighted trade at full size with the same costs. Hurdle: average cost hurdle in correlation points.}
+  \label{tab:spreadprop}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrrcrrr}
+    \toprule
+    & & & & & & & \multicolumn{2}{c}{Every month} \\ \cmidrule(lr){8-9} Costs paid & Hurdle & Traded & Vega & Mean & Sharpe [95\% CI] & Max DD & Sharpe & Max DD \\
+    \midrule
+    Mid, no costs & 0.0 & 89\% & 0.80 & 0.223 & 0.87 [0.52, 1.24] & 6.5 & 0.96 & 7.5 \\
+    Hedge costs, options at mid & 2.6 & 83\% & 0.63 & 0.094 & 0.44 [0.07, 0.81] & 6.1 & 0.41 & 10.0 \\
+    + $\frac14$ of option spread & 3.2 & 81\% & 0.58 & 0.064 & 0.32 [$-$0.05, 0.70] & 6.3 & 0.27 & 12.4 \\
+    + $\frac12$ of option spread & 3.9 & 77\% & 0.53 & 0.039 & 0.21 [$-$0.17, 0.59] & 6.5 & 0.13 & 17.7 \\
+    All costs & 5.2 & 67\% & 0.43 & $-$0.004 & $-$0.02 [$-$0.39, 0.36] & 8.3 & $-$0.15 & 36.5 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

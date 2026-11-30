@@ -60,7 +60,7 @@ def main(data: Path, res: Path):
     ax.plot(M.index.to_timestamp(), M.cumsum(), color="C0", lw=2, label="Proposed: richness-sized, correlation-weighted, top-20")
     ax.plot(Mb.index.to_timestamp(), Mb.cumsum(), color="grey", ls="--", label="Correlation-weighted, every month (full size)")
     ax.axhline(0, color="black", lw=0.5)
-    ax.set_ylabel("Cumulative net P&L\n(vol pts per unit vega budget)")
+    ax.set_ylabel("Cumulative P&L, all costs\n(vol pts per unit vega budget)")
     ax.legend(frameon=False, fontsize=8)
     ax2.fill_between(size.index, size, step="post", color="C0", alpha=0.4)
     ax2.set_ylabel("Size of new\ntranche (0-1)")

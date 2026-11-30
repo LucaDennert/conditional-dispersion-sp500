@@ -1,0 +1,28 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{The basic trade on listed contracts: short SPX straddle, long straddles on the top-20 members, delta-hedged daily, held to expiry. Mean P\&L per tranche in vol points per unit of vega, 95\% block-bootstrap CIs in brackets. \emph{Mid}: options traded and marked at mid, hedge at the closing price, no fees: no transaction costs. \emph{All costs}: hedge fees (1\,bp of traded notional for stocks, 0.5\,bp for the index), bid/ask spread on the hedge (CRSP closing quotes; one E-mini tick for the index) and bid/ask spread on the options. ``Costs'' is the difference. Sharpe ratios annualized from non-overlapping tranches; ``Hit'' is the share of profitable tranches at mid. Short and long legs at mid.}
+  \label{tab:basic}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrcrrcrrrr}
+    \toprule
+    & & \multicolumn{3}{c}{Mid (no costs)} & \multicolumn{2}{c}{All costs} & & \multicolumn{2}{c}{Legs at mid} \\ \cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(lr){9-10} Period & Tranches & Mean [95\% CI] & Sharpe & Hit & Mean [95\% CI] & Sharpe & Costs & Short & Long \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel A: vega-neutral (textbook)}} \\
+    1996--2000 & 59 & 5.02 [3.50, 6.56] & 2.23 & 86\% & $-$0.89 [$-$2.31, 0.52] & $-$0.44 & 5.92 & 2.96 & 2.06 \\
+    2001--2007 & 84 & 0.19 [$-$0.66, 1.07] & 0.11 & 51\% & $-$2.37 [$-$3.52, $-$1.35] & $-$1.27 & 2.57 & 2.31 & $-$2.12 \\
+    2008--2010 & 36 & 0.73 [$-$1.38, 3.25] & 0.17 & 58\% & $-$1.09 [$-$3.16, 1.27] & $-$0.62 & 1.82 & 2.35 & $-$1.62 \\
+    2011--2019 & 108 & 0.63 [0.16, 1.09] & 0.58 & 58\% & $-$0.27 [$-$0.73, 0.19] & $-$0.25 & 0.90 & 1.57 & $-$0.94 \\
+    2020--2025 & 66 & 1.06 [0.05, 2.06] & 0.71 & 62\% & 0.33 [$-$0.67, 1.33] & 0.21 & 0.73 & 0.49 & 0.57 \\
+    Full sample & 353 & 1.35 [0.81, 1.93] & 0.69 & 62\% & $-$0.85 [$-$1.35, $-$0.34] & $-$0.45 & 2.20 & 1.85 & $-$0.51 \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel B: correlation-weighted (long leg $\times\sqrt{\text{IC}}$)}} \\
+    1996--2000 & 59 & 3.98 [2.88, 5.11] & 2.21 & 86\% & 0.18 [$-$0.95, 1.30] & 0.07 & 3.81 &  &  \\
+    2001--2007 & 84 & 0.99 [0.40, 1.57] & 0.81 & 69\% & $-$0.80 [$-$1.49, $-$0.11] & $-$0.61 & 1.79 &  &  \\
+    2008--2010 & 36 & 0.75 [$-$0.29, 1.87] & 0.39 & 58\% & $-$0.78 [$-$1.90, 0.42] & $-$0.52 & 1.54 &  &  \\
+    2011--2019 & 108 & 0.84 [0.37, 1.28] & 0.87 & 74\% & 0.12 [$-$0.35, 0.56] & 0.13 & 0.72 &  &  \\
+    2020--2025 & 66 & 0.76 [$-$0.01, 1.51] & 0.68 & 65\% & 0.25 [$-$0.53, 1.00] & 0.23 & 0.51 &  &  \\
+    Full sample & 353 & 1.38 [0.99, 1.77] & 0.95 & 72\% & $-$0.16 [$-$0.49, 0.19] & $-$0.11 & 1.53 &  &  \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

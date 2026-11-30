@@ -1,5 +1,5 @@
 """Mid-first figures for the basic trade: cumulative ladder P&L, tranche distribution and stress episodes,
-at mid (f = 0, option spreads not paid, hedging paid) and for an investor paying the full spread (f = 1).
+at mid with no transaction costs (no fees, no spreads) and with all costs (hedge fees, hedge spread, option spread).
 
 Run: python -m src.mid_figures DATA_DIR RESULTS_DIR
 """
@@ -29,8 +29,8 @@ def main(data: Path, res: Path):
 
     M = {}
     for lab, f in [("mid", 0.0), ("investor", 1.0)]:
-        Dv, _, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=1.0, spread_mult=f)
-        Dc, _, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=sq, spread_mult=f)
+        Dv, _, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=1.0, spread_mult=f, hedge_mult=f)
+        Dc, _, _ = ladder_daily(T, None, a, b, cal, top=20, long_mult=sq, spread_mult=f, hedge_mult=f)
         M[lab] = {"vn": to_monthly(Dv)["pnl"], "cw": to_monthly(Dc)["pnl"], "short": to_monthly(Dv)["short"],
                   "long": to_monthly(Dv)["long"]}
 
@@ -41,7 +41,7 @@ def main(data: Path, res: Path):
         for lab, ls, lw in [("mid", "-", 1.8), ("investor", "--", 1.1)]:
             m = M[lab][key]
             ax.plot(m.index.to_timestamp(), m.cumsum(), color=c, ls=ls, lw=lw,
-                    label=f"{name} ({'mid' if lab == 'mid' else 'investor'})")
+                    label=f"{name} ({'mid, no costs' if lab == 'mid' else 'all costs'})")
     ax.axhline(0, color="black", lw=0.5)
     ax.set_ylabel("Cumulative P&L, vol pts per unit of vega budget")
     ax.legend(frameon=False, fontsize=7, ncol=2, loc="upper left")
@@ -52,7 +52,7 @@ def main(data: Path, res: Path):
     for t in T.entries():
         if t > b:
             continue
-        d = T.daily(t, top=20, long_mult=sq(t), spread_mult=0.0, legs=True)
+        d = T.daily(t, top=20, long_mult=sq(t), spread_mult=0.0, hedge_mult=0.0, legs=True)
         by[t] = (d["short"].sum(), d["pnl"].sum())
     by = pd.DataFrame(by, index=["short", "cw"]).T
     st = mt["stress"]
@@ -61,16 +61,16 @@ def main(data: Path, res: Path):
     bins = np.linspace(-25, 25, 51)
     ax.hist(by["short"].clip(-25, 25), bins=bins, alpha=0.55, color=RED, label="Short SPX straddle alone")
     ax.hist(by["cw"].clip(-25, 25), bins=bins, alpha=0.6, color=NAVY, label="Dispersion, correlation-weighted")
-    ax.set_xlabel("P&L per tranche at mid (vol pts per unit vega); clipped at +/-25")
+    ax.set_xlabel("P&L per tranche at mid, no costs (vol pts per unit vega); clipped at +/-25")
     ax.set_ylabel("Number of tranches")
     ax.legend(frameon=False, fontsize=8)
     ax = axs[1]
     mid, inv = st.xs("mid", level="exec"), st.xs("investor", level="exec")
     yy = np.arange(len(mid))
-    ax.barh(yy - 0.27, mid["short"], height=0.27, color=RED, label="Short SPX straddle (mid)")
-    ax.barh(yy, mid["vn"], height=0.27, color=GRAY, label="Dispersion VN (mid)")
-    ax.barh(yy + 0.27, mid["cw"], height=0.27, color=NAVY, label="Dispersion CW (mid)")
-    ax.scatter(inv["short"], yy - 0.27, marker="|", color="black", s=60, zorder=3, label="Investor")
+    ax.barh(yy - 0.27, mid["short"], height=0.27, color=RED, label="Short SPX straddle (mid, no costs)")
+    ax.barh(yy, mid["vn"], height=0.27, color=GRAY, label="Dispersion VN (mid, no costs)")
+    ax.barh(yy + 0.27, mid["cw"], height=0.27, color=NAVY, label="Dispersion CW (mid, no costs)")
+    ax.scatter(inv["short"], yy - 0.27, marker="|", color="black", s=60, zorder=3, label="All costs")
     ax.scatter(inv["vn"], yy, marker="|", color="black", s=60, zorder=3)
     ax.scatter(inv["cw"], yy + 0.27, marker="|", color="black", s=60, zorder=3)
     ax.set_yticks(yy); ax.set_yticklabels(mid.index, fontsize=8); ax.invert_yaxis()

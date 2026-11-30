@@ -1,5 +1,8 @@
-"""Mid-first results: every headline table at mid (f = 0, option spreads not paid, hedging costs paid)
-and for an investor paying the full quoted half-spread (f = 1).
+"""Two cost cases for every headline table:
+  mid  (f = 0): options marked and traded at mid, hedge at the close, no transaction costs at all
+  all costs (f = 1): hedge fees (1 bp stocks / 0.5 bp index of traded notional), hedge bid/ask spread
+       (CRSP closing quotes; one E-mini tick for the index) and option bid/ask spread
+Also a decomposition of the costs per tranche.
 
 Run: python -m src.mid_tables DATA_DIR RAW_DIR RESULTS_DIR
 """
@@ -39,7 +42,7 @@ def main(data: Path, raw: Path, res: Path):
     def series(TT, f, cw=False, top=20, leg=None):
         vals = {}
         for t in TT.entries():
-            d = TT.daily(t, top=top, long_mult=sq(t) if cw else 1.0, spread_mult=f, legs=True)
+            d = TT.daily(t, top=top, long_mult=sq(t) if cw else 1.0, spread_mult=f, hedge_mult=f, legs=True)
             vals[t] = d[leg].sum() if leg else d["pnl"].sum()
         return pd.Series(vals)
 
@@ -81,11 +84,35 @@ def main(data: Path, raw: Path, res: Path):
         rows.append(r)
     out["impl"] = pd.DataFrame(rows).set_index("variant")
 
+    # 2b. cost decomposition per tranche: mid -> fees -> hedge spread -> option spread
+    def tot(TT, t, cw, top, leg, **k):
+        d = TT.daily(t, top=top, long_mult=sq(t) if cw else 1.0, legs=True, **k)
+        return d[leg].sum()
+    steps = {"gross": dict(spread_mult=0, hedge_mult=0),
+             "fees": dict(spread_mult=0, fee_mult=1, hedge_spread_mult=0),
+             "fees_hsp": dict(spread_mult=0, hedge_mult=1),
+             "all": dict(spread_mult=1, hedge_mult=1)}
+    rows = []
+    for name, TT, cw, top, leg in [("Dispersion, vega-neutral, top-20, to expiry", T, False, 20, "pnl"),
+                                   ("Dispersion, correlation-weighted, top-20, to expiry", T, True, 20, "pnl"),
+                                   ("Dispersion, vega-neutral, top-20, exit 10 days early", T10, False, 20, "pnl"),
+                                   ("Short SPX straddle alone", T, False, 20, "short")]:
+        v = {k: pd.Series({t: tot(TT, t, cw, top, leg, **kw) for t in TT.entries()}) for k, kw in steps.items()}
+        r = {"strategy": name, "mid_no_costs": v["gross"].mean(), "hedge_fees": v["gross"].mean() - v["fees"].mean(),
+             "hedge_spread": v["fees"].mean() - v["fees_hsp"].mean(), "option_spread": v["fees_hsp"].mean() - v["all"].mean(),
+             "all_costs": v["all"].mean()}
+        for per, (a, b) in [("1996-2002", ("1996", "2002")), ("2003-2025", ("2003", "2025"))]:
+            r[f"hedge_spread_{per}"] = (v["fees"] - v["fees_hsp"]).loc[a:b].mean()
+            r[f"option_spread_{per}"] = (v["fees_hsp"] - v["all"]).loc[a:b].mean()
+            r[f"hedge_fees_{per}"] = (v["gross"] - v["fees"]).loc[a:b].mean()
+        rows.append(r)
+    out["costs"] = pd.DataFrame(rows).set_index("strategy")
+
     # 3. tails and 4. stress (ladder)
     rows, strows = [], []
     for lab, f in FS.items():
-        D, _, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, spread_mult=f)
-        Dq, _, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, long_mult=sq, spread_mult=f)
+        D, _, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, spread_mult=f, hedge_mult=f)
+        Dq, _, _ = ladder_daily(T, None, "1996-01-01", "2025-08-29", cal, top=20, long_mult=sq, spread_mult=f, hedge_mult=f)
         M, Mq = to_monthly(D), to_monthly(Dq)
         for key, name, m in [("short", "Short SPX straddle alone", M["short"]), ("long", "Long top-20 straddles alone", M["long"]),
                              ("vn", "Dispersion, vega-neutral", M["pnl"]), ("cw", "Dispersion, correlation-weighted", Mq["pnl"])]:
@@ -131,8 +158,8 @@ def main(data: Path, raw: Path, res: Path):
     for lab, f in FS.items():
         for leg, fn, hcol in [("VN", lambda t: 1.0, "exp_hedge_vega-neutral"), ("CW", sq, "exp_hedge_sqrt(IC)")]:
             ent = entry_costs(T, 20, fn).reindex(fc.index)
-            c = (f * ent + fc[hcol]) / 100 * conv
-            Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=fn, spread_mult=f)
+            c = f * (ent + fc[hcol]) / 100 * conv          # mid: no costs, no hurdle beyond zero
+            Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=fn, spread_mult=f, hedge_mult=f)
             r0 = evaluate(Db, Xb, Db, Xb, "Every month"); r0.update({"exec": lab, "sizing": leg, "tranches": nb, **crash(Db)})
             rows.append(r0)
             if leg == "CW":
@@ -142,7 +169,7 @@ def main(data: Path, raw: Path, res: Path):
                 rows.append(rs)
             for rule, size in [("Richness, continuous", ((fc.richness - c) / fc.rmse).clip(0, 1)),
                                ("Richness, binary", (fc.richness > c).astype(float))]:
-                D, X, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=fn, spread_mult=f)
+                D, X, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=fn, spread_mult=f, hedge_mult=f)
                 r = evaluate(D, X, Db, Xb, rule); r.update({"exec": lab, "sizing": leg, "tranches": n, **crash(D),
                                                              "per_unit_vega": float(to_monthly(D)["pnl"].mean() / X.mean())})
                 rows.append(r)
