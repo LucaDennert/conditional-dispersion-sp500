@@ -4,7 +4,7 @@ Rules (3M implied correlation IC_t on the entry date):
   full-sample mean / 75th percentile   thresholds computed on 1996-2025 (look-ahead, in-sample benchmark)
   historical mean / 75th percentile    thresholds computed on IC_{t0..t-1} only (tradable; needs 36 months)
 Trade: correlation-weighted top-20 dispersion held to expiry (vega-neutral as robustness).
-Common evaluation window: first month with a historical threshold (Feb 1999) to Aug 2025.
+Common evaluation window: first month with a historical threshold (Apr 1999) to Aug 2025.
 Results at mid first, then for an investor paying the full spread. Also short correlation swap payoffs.
 Run: python -m src.ic_threshold DATA_DIR RESULTS_DIR
 """

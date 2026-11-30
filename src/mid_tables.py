@@ -17,6 +17,11 @@ from src.richness import entry_costs, evaluate
 from src.stats import block_bootstrap_ci, max_drawdown, ols_newey_west, sharpe
 
 FS = {"mid": 0.0, "investor": 1.0}
+CRASH = {"Lehman": ("2008-09-01", "2008-11-30"), "Covid": ("2020-02-15", "2020-04-15")}
+
+
+def crash(D):
+    return {k: float(D["pnl"].loc[a:b].sum()) for k, (a, b) in CRASH.items()}
 
 
 def main(data: Path, raw: Path, res: Path):
@@ -128,12 +133,17 @@ def main(data: Path, raw: Path, res: Path):
             ent = entry_costs(T, 20, fn).reindex(fc.index)
             c = (f * ent + fc[hcol]) / 100 * conv
             Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=fn, spread_mult=f)
-            r0 = evaluate(Db, Xb, Db, Xb, "Every month"); r0.update({"exec": lab, "sizing": leg, "tranches": nb})
+            r0 = evaluate(Db, Xb, Db, Xb, "Every month"); r0.update({"exec": lab, "sizing": leg, "tranches": nb, **crash(Db)})
             rows.append(r0)
+            if leg == "CW":
+                Ds = Db.assign(pnl=Db["short"])
+                rs = evaluate(Ds, Xb, Ds, Xb, "Short SPX straddle alone")
+                rs.update({"exec": lab, "sizing": leg, "tranches": nb, **crash(Ds)})
+                rows.append(rs)
             for rule, size in [("Richness, continuous", ((fc.richness - c) / fc.rmse).clip(0, 1)),
                                ("Richness, binary", (fc.richness > c).astype(float))]:
                 D, X, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=fn, spread_mult=f)
-                r = evaluate(D, X, Db, Xb, rule); r.update({"exec": lab, "sizing": leg, "tranches": n,
+                r = evaluate(D, X, Db, Xb, rule); r.update({"exec": lab, "sizing": leg, "tranches": n, **crash(D),
                                                              "per_unit_vega": float(to_monthly(D)["pnl"].mean() / X.mean())})
                 rows.append(r)
     out["richness"] = pd.DataFrame(rows).set_index(["exec", "sizing", "strategy"])

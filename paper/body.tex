@@ -3,48 +3,49 @@
 
 \begin{abstract}
 \noindent
-S\&P~500 index options consistently price more correlation among the index members than is later realized. We use thirty years of listed option quotes (OptionMetrics, 1996--2025) to measure this correlation risk premium and to ask who can actually earn it: an investor who pays the bid/ask spread, or a market-making desk that trades close to mid. The premium is large, 8.5 correlation points at three months (95\% CI 6.5--10.5), or about 1.8 vol points on the index per quarter. A dispersion trade built from the listed contracts (short SPX straddle, long straddles on the 20 largest members, delta-hedged, held to expiry, long leg scaled by $\sqrt{\text{implied correlation}}$) earns 1.24 vol points per quarterly tranche at mid, with a Sharpe ratio of 1.09, but only 0.57 for an investor paying the full spread; the textbook vega-neutral version barely survives costs. Compared with selling SPX straddles outright, the trade keeps about 40\% of the carry while losing an order of magnitude less in crashes (1.6 and 3.0 vol points in 2008 and 2020, against 25 and 24). Timing adds little: a strategy that sizes each tranche by how rich implied correlation is relative to a walk-forward forecast, net of the day's spreads, halves capital and drawdowns but earns the same per unit of risk, and machine-learning forecasts fail out of sample. The same richness signal does predict the payoff of a correlation swap, which pays correlation without single-stock noise, but swaps break even only at dealer margins below about 5 correlation points since 2020.
+S\&P~500 index options consistently price more correlation among the index members than is later realized. We use thirty years of listed option quotes (OptionMetrics, 1996--2025) to measure this correlation risk premium and to ask who can actually earn it: a market-making desk that trades close to mid, or an investor who pays the bid/ask spread. Every result is reported first at mid and then for an investor paying the full quoted spread. The premium is large, 8.5 correlation points at three months (95\% CI 6.5--10.5), or about 1.8 vol points on the index per quarter. A dispersion trade built from the listed contracts (short SPX straddle, long straddles on the 20 largest members, delta-hedged, held to expiry, long leg scaled by $\sqrt{\text{implied correlation}}$) earns 1.24 vol points per quarterly tranche at mid, with a Sharpe ratio of 1.09 and crash losses close to zero; an investor paying the full spread keeps 0.57 (Sharpe 0.51). The textbook vega-neutral version earns 1.16 at mid but only 0.31 after the spread. Selling SPX straddles outright earns more (1.80 at mid, 1.45 for the investor) but lost 24--25 vol points in each of the 2008 and 2020 crashes. Timing does not help the dispersion trade: neither a walk-forward richness signal, nor simple rules that trade only when implied correlation is above its historical mean, its 75th percentile or the historical distribution of realized correlation, nor machine-learning forecasts raise the Sharpe ratio, at mid or for the investor. The same level rules do improve a short correlation swap, which pays correlation without single-stock noise: selling only when implied correlation exceeds its historical 75th percentile raises the average payoff from 7.2 to 13.1 correlation points and halves the worst loss.
 \end{abstract}
 
 \section{Introduction}
 
 The volatility of an index depends on the volatilities of its members and on how they move together. If all stocks moved in lockstep, index volatility would equal the average stock volatility; if they were independent, most of it would diversify away. Index options therefore embed a price for the \emph{average correlation} among the members. A well-documented fact is that this price is too high on average: the correlation implied by option prices exceeds the correlation that is later realized \citep{DMV2009}. The trade that harvests the gap is the \emph{dispersion trade}: sell index volatility, buy volatility on the members.
 
-This paper studies the trade from three points of view: the researcher who wants to measure the premium, the investor who wants to exploit it as a price-taker, and the market-making desk that provides liquidity in the options involved. We ask six questions:
+This paper studies the trade from three points of view: the researcher who wants to measure the premium, the market-making desk that provides liquidity in the options involved, and the investor who wants to exploit the anomaly as a price-taker. We ask seven questions:
 \begin{enumerate}
   \item \textbf{How large is the premium, and how stable?} (Section~\ref{sec:premium})
-  \item \textbf{How much does the basic trade earn, before and after realistic costs?} (Section~\ref{sec:basic})
+  \item \textbf{How much does the basic trade earn at mid, and how much survives the spread?} (Section~\ref{sec:basic})
   \item \textbf{What are its risks, in particular in market crashes?} (Section~\ref{sec:risk})
-  \item \textbf{Can it be improved}, by implementing it differently and by sizing it with a signal? We describe the full methodology of our proposed strategy (Sections~\ref{sec:basic}, \ref{sec:timing} and~\ref{sec:ml}).
-  \item \textbf{Who can capture it}: how do the results change between a market-making desk that trades close to mid and an investor who pays the full spread? (Section~\ref{sec:spread})
+  \item \textbf{Can a signal improve it?} We describe the full methodology of a richness-sized strategy (Section~\ref{sec:timing}) and test simple rules based on the level of implied correlation (Section~\ref{sec:levels}).
+  \item \textbf{Who can capture it}, as a function of the fraction of the spread paid? (Section~\ref{sec:spread})
   \item \textbf{When would selling correlation directly, through a correlation swap, pay?} (Section~\ref{sec:cswap})
+  \item \textbf{Can machine learning do better?} (Section~\ref{sec:ml})
 \end{enumerate}
 
-\paragraph{What we do differently.} Most studies value the trade with a shortcut (vega times realized minus implied volatility) and assumed transaction costs. We instead simulate the trade on the listed options a desk would have traded: for SPX and each member we pick the actual three-month near-the-money contract, buy at the ask and sell at the bid, mark it daily at mid, hedge delta daily, and settle at expiry. All results are reported both before and after costs, with confidence intervals, and we list explicitly how each known source of backtest bias is handled (Table~\ref{tab:bias}).
+\paragraph{What we do differently.} Most studies value the trade with a shortcut (vega times realized minus implied volatility) and assumed transaction costs. We instead simulate the trade on the listed options a desk would have traded: for SPX and each member we pick the actual three-month near-the-money contract, mark it daily at mid, hedge delta daily, and settle at expiry. Every result is computed twice: at mid, which is the economics of the trade before option transaction costs and approximately what a market maker obtains, and for an investor who buys at the ask and sells at the bid. Delta-hedging costs are always charged. All results carry confidence intervals, and we list explicitly how each known source of backtest bias is handled (Table~\ref{tab:bias}). Section~\ref{sec:nutshell} derives, step by step, the theory behind every quantity we use.
 
 \paragraph{Main findings.}
 \begin{itemize}
   \item \textbf{The premium is real and large}: 8.5 correlation points at three months, positive in 80\% of months and in every sub-period, though it has roughly halved since 2020.
-  \item \textbf{The textbook trade barely survives costs.} Before costs it earns 1.35 vol points per tranche; costs take about 1.0 of that. Exiting before expiry, which doubles the spread paid, turns the result negative.
-  \item \textbf{One theory-motivated change makes a clear difference.} A vega-neutral book is implicitly long the \emph{level} of volatility; scaling the long leg by $\sqrt{\text{IC}}$ removes that bias and lowers costs. Net P\&L rises to 0.57 vol points per tranche (CI 0.21--0.94), drawdowns shrink by two-thirds, and the result is positive in both halves of the sample.
-  \item \textbf{Tails are the reason to trade dispersion rather than naked index volatility.} Selling SPX straddles earns more on average but lost 24--25 vol points per unit of vega budget in each of the 2008 and 2020 crashes. The correlation-weighted dispersion trade earns less but its crash losses are an order of magnitude smaller.
-  \item \textbf{The proposed strategy works, but the signal is not where the value is.} Our full strategy (Section~\ref{sec:timing}) sizes each correlation-weighted tranche by how rich implied correlation is relative to a walk-forward forecast, net of the spreads observed that day. It is profitable after costs, halves the capital used and the drawdown, and stays out of several calm-market shocks. But its Sharpe ratio equals that of trading every month: the premium at entry does not predict the P\&L of a tranche. Walk-forward machine-learning models do no better.
-  \item \textbf{Execution decides who earns the premium.} At mid, the correlation-weighted trade earns 1.24 vol points per tranche (Sharpe 1.09) and even the early-exit trade is profitable; an investor paying the full spread keeps 46\% of that. The short SPX straddle barely depends on execution, so the index volatility premium is open to everyone while the correlation premium belongs mainly to those who trade close to mid.
-  \item \textbf{For correlation swaps, timing does work, but margins decide.} A simulated short correlation swap would have broken even at a dealer margin of 8.5 correlation points, but only 4.8 since 2020, so at realistic margins of 4--6 points little is left. It loses in one quarter out of five, with losses of up to 35 points after calm periods. Selling only when richness exceeds the margin clearly improves it, because the forecast and the swap payoff measure the same thing.
+  \item \textbf{At mid the trade is a good book.} The correlation-weighted dispersion trade earns 1.24 vol points per quarterly tranche (CI 0.86--1.63), a ladder Sharpe ratio of 1.09, positive in every sub-period, with a maximum drawdown of 7.8 vol points per unit of vega budget. Even the vega-neutral version and a version that exits ten days before expiry earn more than one vol point per tranche.
+  \item \textbf{The spread decides who earns it.} An investor paying the full spread keeps 46\% of the correlation-weighted P\&L (0.57 per tranche, CI 0.21--0.94) and 26\% of the vega-neutral P\&L (0.31, not significant); exiting before expiry, which doubles the spread, turns the investor's result negative. The short SPX straddle barely depends on execution (1.80 at mid, 1.45 for the investor).
+  \item \textbf{Correlation-weighting is the theory-motivated fix.} A first-order expansion of index volatility (Section~\ref{sec:nutshell}) shows that a vega-neutral book is long the \emph{level} of volatility and that the vega of the long leg that isolates correlation is $\sqrt{\text{IC}}$ times the index vega. At mid this mainly improves risk (drawdown 7.8 against 17.3); for the investor it also nearly doubles the return, because it buys fewer expensive single-stock options.
+  \item \textbf{Tails are the reason to trade dispersion rather than naked index volatility.} Selling SPX straddles lost 24--25 vol points per unit of vega budget in each of the 2008 and 2020 crashes. At mid the correlation-weighted trade made $+0.1$ in the Lehman window and lost 2.3 in Covid; per unit of expected shortfall it earns 70\% more than the short straddle.
+  \item \textbf{Timing does not help the dispersion trade.} Sizing by richness (implied minus forecast realized correlation, net of the day's costs) halves capital and drawdowns but does not raise the Sharpe ratio, at mid (0.75 against 0.82) or for the investor. Simple level rules do no better: trading only when implied correlation exceeds its historical mean raises the P\&L per traded tranche at mid (1.18 against 0.76 in the months skipped) but not the Sharpe ratio (0.81 against 0.88); rules based on the 75th percentile are clearly worse; rules based on the historical distribution of realized correlation trade most months and match trading every month. Walk-forward machine-learning forecasts fail out of sample.
+  \item \textbf{For correlation swaps, the level of implied correlation does matter.} A simulated short correlation swap would have broken even at a dealer margin of 8.5 correlation points, but only 4.8 since 2020. Selling only when implied correlation is above its historical 75th percentile raises the average payoff from 7.2 to 13.1 points, cuts the share of losing swaps from 21\% to 10\% and halves the worst loss, without any look-ahead.
 \end{itemize}
 
 \begin{desk}
-\textbf{Investors:} treat the correlation premium as a carry trade with a built-in crash hedge, not as a timing opportunity. The version that survives the full spread is correlation-weighted, on a liquid basket, held to expiry. \textbf{Market makers:} at mid the same book earns about twice as much, with a Sharpe ratio around 1. \textbf{Researchers:} the premium is robust, but in vol points it is of the same order as execution costs, which decides who earns it.
+\textbf{Market makers:} correlation-weighted dispersion on 20 names held to expiry earns about 1.2 vol points per quarterly tranche at mid with a Sharpe ratio around 1 and small crash losses; trade it every month rather than timing it. \textbf{Investors:} paying the full spread the same book keeps a bit less than half of that; never exit before expiry. \textbf{Researchers:} the premium is robust, but in vol points it is of the same order as execution costs, which decide who earns it; its level predicts correlation-swap payoffs but not dispersion P\&L.
 \end{desk}
 
 \paragraph{Three audiences.} The paper is written to be useful to three kinds of readers.
 \begin{itemize}
-  \item \textbf{Researchers.} We measure the correlation risk premium of \citet{DMV2009} with tradable prices rather than interpolated volatilities and show how much of it survives execution, how its tails compare with those of the index variance premium \citep{CarrWu2009}, and that its level predicts correlation-swap payoffs but not dispersion P\&L. A pre-registered out-of-sample test documents how easily timing rules overfit.
+  \item \textbf{Researchers.} We measure the correlation risk premium of \citet{DMV2009} with tradable prices rather than interpolated volatilities, show how much of it survives execution, compare its tails with those of the index variance premium \citep{CarrWu2009}, and show that its level predicts correlation-swap payoffs but not dispersion P\&L. A pre-registered out-of-sample test documents how easily timing rules overfit.
+  \item \textbf{Market-making desks.} Every result is reported at mid first. At mid the trade is a solid book with a Sharpe ratio around 1 and small crash losses, and the premium is largely theirs.
   \item \textbf{Investors} looking to exploit the anomaly as price-takers. We show which implementation survives the full bid/ask spread, what it earns, what it risks, and why timing it does not pay.
-  \item \textbf{Market-making desks.} We report every result at mid as well, and show that the premium is largely theirs: at mid the trade is a solid book with a Sharpe ratio around 1 and small crash losses.
 \end{itemize}
 
-\paragraph{Related literature.} \citet{DMV2009} show that index options are expensive relative to their constituents because correlation risk is priced, and that this accounts for most of the index variance risk premium documented by \citet{BakshiKapadia2003} and \citet{CarrWu2009}. \citet{BKT2014} show that exposure to correlation risk explains part of the cross-section of hedge fund returns. \citet{Marshall2009} documents profits from dispersion trading on U.S.\ options using simplified execution assumptions. On the demand side, \citet{BollenWhaley2004} and \citet{GPP2009} show that end-user demand moves option prices, and \citet{BKM2003} explain the steeper skew of index options. \citet{CaoHan2013} show that delta-hedged single-stock options lose money on average, which is the long leg of our trade. We add evidence with listed bid/ask quotes, an explicit distinction between price-takers and liquidity providers, a tail-risk comparison with naked index volatility, and walk-forward and pre-registered tests of timing.
+\paragraph{Related literature.} \citet{DMV2009} show that index options are expensive relative to their constituents because correlation risk is priced, and that this accounts for most of the index variance risk premium documented by \citet{BakshiKapadia2003} and \citet{CarrWu2009}. \citet{BKT2014} show that exposure to correlation risk explains part of the cross-section of hedge fund returns. \citet{Marshall2009} documents profits from dispersion trading on U.S.\ options using simplified execution assumptions. On the demand side, \citet{BollenWhaley2004} and \citet{GPP2009} show that end-user demand moves option prices, and \citet{BKM2003} explain the steeper skew of index options. \citet{CaoHan2013} show that delta-hedged single-stock options lose money on average, which is the long leg of our trade. Implied correlation indices and their use in trading are discussed by \citet{LindersSchoutens2014}. We add evidence with listed bid/ask quotes, an explicit distinction between liquidity providers and price-takers, a tail-risk comparison with naked index volatility, and walk-forward, rule-based and pre-registered tests of timing.
 
 \ifrepolink
 All code, the pre-registration of the original timing test and the aggregated results are public.\footnote{\url{https://github.com/LucaDennert/conditional-dispersion-sp500}. Licensed data are not redistributed.}
@@ -52,34 +53,139 @@ All code, the pre-registration of the original timing test and the aggregated re
 All code, the pre-registration of the original timing test and the aggregated results are available from the authors.
 \fi
 
-\section{The trade in a nutshell}\label{sec:nutshell}
+\section{The trade in a nutshell: theory}\label{sec:nutshell}
 
-\paragraph{Implied correlation.} For an index with weights $w_i$, the variance of the index is the variance of the members plus all their covariances. Replacing every pairwise correlation by one average number $\rho$ gives
+This section derives every quantity used in the paper from first principles: the volatility of an index, implied and realized correlation, the P\&L of a delta-hedged option, the P\&L of a dispersion trade and the leg sizing that isolates correlation, and the conversion of trading costs into correlation units. Longer proofs and second-order terms are in Appendix~\ref{app:theory}.
+
+\subsection{Index volatility and average correlation}
+
+\paragraph{Notation.} An index has $N$ members with weights $w_i \ge 0$, $\sum_i w_i = 1$. Over a given horizon member $i$ has return $r_i$ with volatility $\sigma_i$, and $\rho_{ij}$ is the correlation between $r_i$ and $r_j$. Three sums appear throughout:
+\begin{equation}\label{eq:SDC}
+  S \equiv \sum_{i} w_i\sigma_i, \qquad
+  D \equiv \sum_{i} w_i^2\sigma_i^2, \qquad
+  C \equiv S^2 - D = \sum_{i\neq j} w_i w_j \sigma_i\sigma_j .
+\end{equation}
+$S$ is the weighted average member volatility, $D$ the part of index variance due to each stock's own variance, and $C$ the sum of all cross products of volatilities.
+
+\paragraph{Step 1: variance of a portfolio.} The return of a capitalization-weighted index over a period is the weighted sum of member returns, $r_I = \sum_i w_i r_i$, with weights at the start of the period. Its variance is the sum of all covariances:
+\begin{equation}\label{eq:varI}
+  \sigma_I^2 = \operatorname{Var}\Bigl(\sum_i w_i r_i\Bigr) = \sum_i\sum_j w_i w_j \operatorname{Cov}(r_i, r_j)
+  = \underbrace{\sum_i w_i^2\sigma_i^2}_{D} + \sum_{i\neq j} w_i w_j \sigma_i\sigma_j\,\rho_{ij} .
+\end{equation}
+This is the general formula for the volatility of an index: it depends on the $N$ member volatilities and on the $N(N-1)/2$ pairwise correlations.
+
+\paragraph{Step 2: one average correlation.} The $N(N-1)/2$ correlations cannot be inferred from $N+1$ option prices, so we summarize them with one number.
+\begin{definition}[Average correlation]
+The average correlation of the index is the weighted average of the pairwise correlations
+\begin{equation}\label{eq:rhobar}
+  \bar\rho \equiv \sum_{i\neq j} \omega_{ij}\,\rho_{ij}, \qquad \omega_{ij} = \frac{w_i w_j \sigma_i\sigma_j}{C}, \qquad \sum_{i\neq j}\omega_{ij} = 1 .
+\end{equation}
+\end{definition}
+Pairs of large, volatile stocks receive the largest weights $\omega_{ij}$. By construction the cross-product sum in~\eqref{eq:varI} equals $\bar\rho\,C$, so~\eqref{eq:varI} becomes an exact identity in one unknown.
+
+\begin{proposition}[Average correlation from index and member volatilities]\label{prop:ic}
 \begin{equation}\label{eq:avgcorr}
-  \sigma_I^2 \;=\; \underbrace{\textstyle\sum_i w_i^2\sigma_i^2}_{\text{own variance, small}} \;+\; \rho\,\underbrace{\Bigl[\bigl(\textstyle\sum_i w_i\sigma_i\bigr)^2 - \textstyle\sum_i w_i^2\sigma_i^2\Bigr]}_{C}
-  \quad\Longrightarrow\quad
-  \rho = \frac{\sigma_I^2 - \sum_i w_i^2\sigma_i^2}{C}.
+  \sigma_I^2 = D + \bar\rho\, C = (1-\bar\rho)\,D + \bar\rho\, S^2
+  \qquad\Longleftrightarrow\qquad
+  \bar\rho = \frac{\sigma_I^2 - \sum_i w_i^2\sigma_i^2}{\bigl(\sum_i w_i\sigma_i\bigr)^2 - \sum_i w_i^2\sigma_i^2} .
 \end{equation}
-Plugging in implied volatilities gives \emph{implied correlation} (IC); plugging in realized volatilities gives \emph{realized correlation} (RC). For the S\&P~500 the own-variance term is about 2\% of index variance, so to a good approximation
+Moreover $-D/C \le \bar\rho \le 1$, with $\bar\rho = 1$ if and only if all pairs are perfectly correlated, in which case $\sigma_I = S$; with $\bar\rho = 0$, $\sigma_I = \sqrt{D}$.
+\end{proposition}
+\begin{proof}
+The first equality is~\eqref{eq:varI} with~\eqref{eq:rhobar}; the second uses $C = S^2 - D$. The upper bound follows from $\rho_{ij}\le 1$ and $\omega_{ij}\ge 0$; the lower bound from $\sigma_I^2 \ge 0$.
+\end{proof}
+
+\paragraph{Implied and realized correlation.} Plugging in the \emph{implied} volatilities of the index and of the members (from options with the same maturity) gives \emph{implied correlation} (IC): the single correlation that, combined with the members' implied volatilities, reproduces the price of index volatility. Plugging in volatilities \emph{realized} over the life of the options gives \emph{realized correlation} (RC). The \emph{correlation risk premium} is $\text{IC} - \text{RC}$. If implied volatilities were risk-neutral expectations of realized volatilities, IC would approximate the risk-neutral expectation of $\bar\rho$; we treat it more modestly as the price of correlation embedded in at-the-money options.
+
+\paragraph{Step 3: the rule of thumb.} For a large index $D$ is small relative to $S^2$ (with $N$ equal weights and volatilities, $D/S^2 = 1/N$). Factoring $S^2$ out of~\eqref{eq:avgcorr},
 \begin{equation}\label{eq:rule}
-  \sigma_I \approx \sqrt{\rho}\;\textstyle\sum_i w_i \sigma_i ,
+  \sigma_I = S\sqrt{\bar\rho + (1-\bar\rho)\,D/S^2} \;\approx\; \sqrt{\bar\rho}\;\sum_i w_i \sigma_i ,
 \end{equation}
-that is, index volatility is the weighted average member volatility times the square root of correlation. In our sample average member implied volatility is 28.7\%, SPX implied volatility 17.9\% and implied correlation 0.39; $\sqrt{0.39}\times 28.7\% \approx 17.9\%$.
+with a relative error of about $(1-\bar\rho)D/(2\bar\rho S^2)$. Index volatility is the weighted average member volatility times the square root of the average correlation. For the S\&P~500 the own-variance term $D$ is about 2\% of index variance. In our sample average member implied volatility is 28.7\%, SPX implied volatility 17.9\% and implied correlation 0.39; $\sqrt{0.39}\times 28.7\% \approx 17.9\%$.
 
-\paragraph{From correlation points to vol points.} Holding member volatilities fixed, one correlation point (0.01) moves index volatility by $C/(2\sigma_I) \approx 0.21$ vol points at the sample median. A premium of 8.5 correlation points is therefore worth about 1.8 vol points on the index. This conversion matters, because the premium is measured in correlation but costs are paid in vol points.
+\subsection{Sensitivities of index volatility}
 
-\paragraph{The trade.} Each month the desk sells a three-month at-the-money SPX straddle and buys three-month at-the-money straddles on the largest members, all delta-hedged daily. A delta-hedged long option earns, to first order, its vega times the difference between realized and implied volatility. So the trade earns
+Write index volatility as a function of member volatilities and correlation,
+\begin{equation*}
+  \sigma_I = f(\sigma_1,\dots,\sigma_N,\bar\rho) = \sqrt{(1-\bar\rho)D + \bar\rho S^2}.
+\end{equation*}
+Differentiating,
+\begin{align}
+  \frac{\partial\sigma_I}{\partial\bar\rho} &= \frac{S^2 - D}{2\sigma_I} = \frac{C}{2\sigma_I} \;\approx\; \frac{\sigma_I}{2\bar\rho}, \label{eq:dsdrho}\\
+  \frac{\partial\sigma_I}{\partial\sigma_k} &= \frac{w_k\bigl[(1-\bar\rho)\,w_k\sigma_k + \bar\rho\, S\bigr]}{\sigma_I} \;\approx\; \sqrt{\bar\rho}\; w_k , \label{eq:dsdsk}
+\end{align}
+where the approximations use~\eqref{eq:rule}. Three properties follow.
+\begin{itemize}
+  \item \textbf{From correlation points to vol points.} By~\eqref{eq:dsdrho}, one correlation point (0.01) moves index volatility by $C/(2\sigma_I)\times 0.01$, about 0.21 vol points at the sample median. A premium of 8.5 correlation points is therefore worth about 1.8 vol points on the index. This conversion matters, because the premium is measured in correlation but costs are paid in vol points.
+  \item \textbf{Euler's identity.} $f$ is homogeneous of degree one in the volatilities, so $\sum_k \sigma_k\,\partial\sigma_I/\partial\sigma_k = \sigma_I$ (direct check: the numerator sums to $(1-\bar\rho)D + \bar\rho S^2$). If every member volatility rises by the same proportion $x$ at constant correlation, index volatility rises by $x\sigma_I$, that is by $\sqrt{\bar\rho}$ times as many points as the average member.
+  \item \textbf{Curvature.} $\partial^2\sigma_I/\partial\bar\rho^2 = -C^2/(4\sigma_I^3) < 0$ and $\partial^2\sigma_I/\partial\bar\rho\,\partial\sigma_k > 0$: index volatility is concave in correlation, and its sensitivity to correlation grows with the volatility level. The second property is the reason a correlation-neutral book still loses a little in crashes, when volatilities and correlation rise together (Appendix~\ref{app:theory}).
+\end{itemize}
+
+\subsection{The P\&L of a delta-hedged option}
+
+Let $V(t,S)$ be the price of an option on an underlying $S_t$ that follows $dS_t = \mu_t S_t\,dt + \sigma_t S_t\,dW_t$, where $\sigma_t$ is the (unknown) true volatility. The option is bought at implied volatility $\Sigma$, and the trader holds $-\Delta_t = -\partial V/\partial S$ shares, financing the position at rate $r$. Write $\Gamma_t = \partial^2 V/\partial S^2$ and $\nu$ for the vega.
+
+\paragraph{Step 1: Itô's lemma.} $dV = V_t\,dt + V_S\,dS + \tfrac12 V_{SS}\,\sigma_t^2 S_t^2\,dt$.
+
+\paragraph{Step 2: the hedged portfolio.} The value of the hedged position, $\Pi = V - \Delta S$ financed at $r$, changes by
+\begin{equation*}
+  d\Pi = dV - \Delta\,dS - r\,(V - \Delta S)\,dt = \bigl(V_t + \tfrac12\Gamma\sigma_t^2 S^2 - rV + rSV_S\bigr)dt ,
+\end{equation*}
+and the $dS$ term, the only random term, is gone.
+
+\paragraph{Step 3: the Black--Scholes equation at implied volatility.} Since the option is priced at $\Sigma$, it satisfies $V_t + rSV_S + \tfrac12\Sigma^2S^2V_{SS} - rV = 0$. Substituting,
+\begin{equation}\label{eq:gammapnl}
+  d\Pi_t = \tfrac12\,\Gamma_t S_t^2\,\bigl(\sigma_t^2 - \Sigma^2\bigr)\,dt
+  \qquad\Longrightarrow\qquad
+  \Pi_T = \int_0^T e^{r(T-t)}\,\tfrac12\,\Gamma_t S_t^2\bigl(\sigma_t^2 - \Sigma^2\bigr)\,dt .
+\end{equation}
+A long, delta-hedged option earns its \emph{dollar gamma} $\tfrac12\Gamma S^2$ times the gap between realized and implied variance, every instant.
+
+\paragraph{Step 4: from variance to volatility.} For an at-the-money option with maturity $T$, the dollar gamma at inception is $\Gamma_0 S_0^2 = \nu_0/(\Sigma T)$, with $\nu_0 = S_0\sqrt{T}\varphi(d_1)$ the vega. Along a path the dollar gamma changes: it rises at the strike as expiry approaches and falls when the spot moves away. Appendix~\ref{app:theory} shows that when $\sigma\approx\Sigma$ the two effects cancel in expectation, $\mathbb{E}[\Gamma_t S_t^2] \approx \nu_0/(\Sigma T)$. Substituting in~\eqref{eq:gammapnl} with $r\approx 0$ and $\bar\sigma^2 = T^{-1}\int_0^T\sigma_t^2dt$,
+\begin{equation}\label{eq:vegapnl}
+  \mathbb{E}[\Pi_T] \approx \frac{\nu_0}{2\Sigma}\bigl(\bar\sigma^2 - \Sigma^2\bigr) = \nu_0\,(\bar\sigma - \Sigma)\,\frac{\bar\sigma + \Sigma}{2\Sigma} \approx \nu_0\,(\bar\sigma - \Sigma).
+\end{equation}
+To first order, a delta-hedged option held to expiry earns its vega times realized minus implied volatility. The approximation ignores the path dependence of gamma: large moves early in the life of the option, or far from the strike, earn less than~\eqref{eq:vegapnl} says. This is one reason we simulate the listed contracts rather than use~\eqref{eq:vegapnl}.
+
+\subsection{The P\&L of a dispersion trade and how to size it}
+
+The trade sells index volatility with vega $v_I$ and buys member volatility with vegas $v_k$, all delta-hedged. By~\eqref{eq:vegapnl},
 \begin{equation}\label{eq:pnl}
-  \text{P\&L} \approx \underbrace{\textstyle\sum_i v_i\,(\sigma_i^{\text{realized}} - \sigma_i^{\text{implied}})}_{\text{long members: about zero on average}}
-  \;+\; \underbrace{v_I\,(\sigma_I^{\text{implied}} - \sigma_I^{\text{realized}})}_{\text{short index: the correlation premium}},
+  \Pi \approx \sum_k v_k\,\bigl(\sigma_k^{\text{real}} - \sigma_k^{\text{imp}}\bigr) - v_I\,\bigl(\sigma_I^{\text{real}} - \sigma_I^{\text{imp}}\bigr).
 \end{equation}
-where $v_i$ and $v_I$ are the vegas of the legs. If single-stock options are fairly priced, the trade earns the correlation premium converted into vol points.
+By the definitions of IC and RC, $\sigma_I^{\text{imp}} = f(\sigma^{\text{imp}}, \text{IC})$ and $\sigma_I^{\text{real}} = f(\sigma^{\text{real}}, \text{RC})$ exactly. A first-order Taylor expansion of $f$ around the implied values, with $\Delta\sigma_k = \sigma_k^{\text{real}} - \sigma_k^{\text{imp}}$, gives
+\begin{equation*}
+  \sigma_I^{\text{real}} - \sigma_I^{\text{imp}} \approx \sum_k \frac{\partial\sigma_I}{\partial\sigma_k}\,\Delta\sigma_k + \frac{C}{2\sigma_I}\,(\text{RC} - \text{IC}),
+\end{equation*}
+and substituting into~\eqref{eq:pnl}:
+\begin{equation}\label{eq:decomp}
+  \Pi \approx \underbrace{\sum_k\Bigl(v_k - v_I\,\frac{\partial\sigma_I}{\partial\sigma_k}\Bigr)\Delta\sigma_k}_{\text{exposure to member volatility}}
+  \;+\; \underbrace{v_I\,\frac{C}{2\sigma_I}\,(\text{IC} - \text{RC})}_{\text{the correlation premium}} .
+\end{equation}
 
-\paragraph{How to size the long leg.} Two choices are common. \emph{Vega-neutral}: the two legs have the same vega, $\sum_i v_i = v_I$. \emph{Correlation-weighted}: the long leg has $\sqrt{\text{IC}}$ times the index vega. Equation~\eqref{eq:rule} shows why the second is natural. If all volatilities rise by the same proportion at constant correlation, index volatility rises by $\sqrt{\rho}$ times as many points as the average member, so a vega-neutral book makes money: it is \emph{long volatility}. Scaling the long leg by $\sqrt{\text{IC}}$ cancels this to first order and leaves a purer bet on correlation. It also buys fewer single-stock options, which are the expensive leg to trade. Appendix~\ref{app:theory} gives the derivations.
+\begin{proposition}[Correlation-weighted sizing]\label{prop:cw}
+The book has no first-order exposure to member volatilities if and only if $v_k = v_I\,\partial\sigma_I/\partial\sigma_k$ for every $k$. By~\eqref{eq:dsdsk} this is approximately $v_k = \sqrt{\text{IC}}\,w_k\,v_I$, so the long leg has total vega $\sum_k v_k \approx \sqrt{\text{IC}}\;v_I$. A vega-neutral book ($v_k = w_k v_I$) is instead long $(1-\sqrt{\text{IC}})\,v_I$ of member vega; if all volatilities move by the same proportion $x$ it gains $v_I\,x\,(S - \sigma_I)$.
+\end{proposition}
+\begin{proof}
+The first statement is~\eqref{eq:decomp}. For the vega-neutral book the residual coefficient on $\Delta\sigma_k$ is $w_k v_I - v_I\sqrt{\text{IC}}\,w_k$; with $\Delta\sigma_k = x\sigma_k$ the residual P\&L is $v_I(1-\sqrt{\text{IC}})\,x\,S \approx v_I\,x\,(S - \sigma_I)$ by~\eqref{eq:rule}.
+\end{proof}
+At IC $= 0.4$ a vega-neutral book holds 37\% of its index vega as a net long position in member volatility; with $S - \sigma_I \approx 10.8$ vol points, a 10\% proportional rise in all volatilities earns it about 1.1 vol points per unit of vega. It is a correlation trade plus a long-volatility trade. The \emph{correlation-weighted} book removes the second component to first order, which leaves the premium term of~\eqref{eq:decomp}. It also buys fewer single-stock options, which are the expensive leg to trade. In practice we trade the 20 largest members with weights $\tilde w_k$ renormalized over those names, so the long leg proxies the volatility of the whole index membership; the residual is basis risk.
+
+If single-stock options are fairly priced on average ($\mathbb{E}[\Delta\sigma_k] = 0$), the expected P\&L of either book is the premium term: $v_I\,C/(2\sigma_I)$ times $\mathbb{E}[\text{IC} - \text{RC}]$. In the data single-stock options are slightly rich on average \citep{CaoHan2013}, so the long leg costs a little; the correlation-weighted book holds less of it.
+
+\subsection{Costs in correlation units}
+
+Costs are paid in vol points per unit of vega, the premium is measured in correlation points. Let $\kappa$ be the cost of a tranche in vol points per unit of index vega. With volatilities in decimals, the premium term of~\eqref{eq:decomp} is worth $100\,C/(2\sigma_I)\,(\text{IC} - \text{RC})$ vol points per unit of $v_I$. The trade breaks even when this equals $\kappa$, so the correlation premium needed to cover costs is
+\begin{equation}\label{eq:costconv}
+  c = \frac{\kappa}{100}\cdot\frac{2\,\sigma_I}{C}.
+\end{equation}
+At the sample median, one vol point of cost requires about 4.7 correlation points of premium. This is the hurdle used in Section~\ref{sec:timing}.
+
+\subsection{Why should the premium exist?}
+
+Two explanations, both supported in the literature, predict that index volatility is expensive relative to single-stock volatility. \emph{Risk}: correlations rise in crashes, when diversification fails, so investors pay to be long correlation and the seller earns a premium for crash risk \citep{DMV2009}. \emph{Demand}: end users buy index puts for protection and sell single-stock calls for yield, and dealers who absorb these flows charge for it \citep{BollenWhaley2004, GPP2009}. The steeper skew of index options relative to single stocks points the same way \citep{BKM2003}. The two explanations have different implications for who earns the premium: under the demand view it is, at least in part, the compensation of liquidity providers, which is what our comparison of mid and investor execution measures.
 
 \paragraph{Units used in the paper.} P\&L is in \emph{vol points per unit of vega}: one vol point on a tranche with \$100{,}000 of vega is \$100{,}000. A \emph{tranche} is one month's trade; three tranches are open at any time (a \emph{ladder}), each with one-third of the vega budget. Sharpe ratios are annualized.
-
-\paragraph{Why should the premium exist?} Two explanations, both supported in the literature, predict that index volatility is expensive relative to single-stock volatility. \emph{Risk}: correlations rise in crashes, when diversification fails, so investors pay to be long correlation and the seller earns a premium for crash risk \citep{DMV2009}. \emph{Demand}: end users buy index puts for protection and sell single-stock calls for yield, and dealers who absorb these flows charge for it \citep{BollenWhaley2004, GPP2009}. The steeper skew of index options relative to single stocks points the same way \citep{BKM2003}.
 
 \section{Data and methodology}\label{sec:data}
 
@@ -88,14 +194,21 @@ where $v_i$ and $v_I$ are the vegas of the legs. If single-stock options are fai
 \paragraph{The trade, step by step.}
 \begin{enumerate}
   \item \textbf{Entry}, first trading day of each month. For SPX and each of the 20 largest members we take the standard monthly expiry closest to three months (60--130 days) and the strike closest to spot with both call and put quoted. Weights are market capitalizations at the previous month end, renormalized over the names traded.
-  \item \textbf{Prices.} Buy at the ask, sell at the bid. Mark daily at mid.
-  \item \textbf{Hedge.} Daily delta hedge with OptionMetrics deltas at the close. Cost 1\,bp of traded notional for stocks and 0.5\,bp for the index (futures).
-  \item \textbf{Exit.} Hold to expiry and settle at intrinsic value, so the spread is paid once. As an alternative we close ten trading days before expiry at bid/ask.
-  \item \textbf{Sizing.} Vega-neutral or correlation-weighted (long leg $\times\sqrt{\text{IC}}$), as in Section~\ref{sec:nutshell}.
+  \item \textbf{Prices.} Options are traded at an execution price that depends on who trades (next paragraph), and marked daily at mid.
+  \item \textbf{Hedge.} Daily delta hedge with OptionMetrics deltas at the close. Cost 1\,bp of traded notional for stocks and 0.5\,bp for the index (futures). Hedging costs are always paid.
+  \item \textbf{Exit.} Hold to expiry and settle at intrinsic value, so the option spread is paid once. As an alternative we close ten trading days before expiry.
+  \item \textbf{Sizing.} Vega-neutral ($\sum_k v_k = v_I$) or correlation-weighted ($\sum_k v_k = \sqrt{\text{IC}}\,v_I$, Proposition~\ref{prop:cw}).
 \end{enumerate}
-Details on financing, missing quotes and stock splits are in Appendix~\ref{app:engine}.
 
-\paragraph{Inference.} Consecutive tranches overlap by two months, so we use statistics that allow for autocorrelation. Confidence intervals (95\%) come from a block bootstrap with three-month blocks \citep{Kunsch1989}. Regressions use Newey--West standard errors \citep{NeweyWest1987}. When we compare strategies we also report deflated Sharpe ratios, which account for how many strategies we have tried \citep{BaileyLopezdePrado2014}.
+\paragraph{Execution: mid first, then the spread.} With mid $m$, bid $b$ and ask $a$, an option is bought at $m + f\,(a - m)$ and sold at $m - f\,(m - b)$, where $f\in[0,1]$ is the fraction of the quoted half-spread paid. All results are reported first at \textbf{mid} ($f = 0$), the economics of the trade before option transaction costs, close to what a market maker that earns rather than pays the spread obtains; and then for an \textbf{investor} ($f = 1$) who buys at the ask and sells at the bid. Section~\ref{sec:spread} reports intermediate values.
+
+\paragraph{P\&L of a straddle.} The daily P\&L of a long straddle, per unit of its vega at entry $\nu_0$, is
+\begin{equation}\label{eq:daily}
+  \pi_{d} = \frac{1}{\nu_0}\Bigl[\bigl(m_d - m_{d-1}\bigr) - \Delta_{d-1} S_{d-1}\bigl(R_d - r\,\delta t\bigr) - r\, m_{d-1}\,\delta t - \text{hedge cost}_d\Bigr],
+\end{equation}
+where $m_d$ is the mid price (the intrinsic value on the expiry date), $\Delta_d$ the straddle delta, $S_d$ the underlying price, $R_d$ its total return, $r$ the 91-day zero rate and $\delta t = 1/252$. The entry cost $f\,h_{x,t}$ (equation~\eqref{eq:hs} below) is charged on day 0. A tranche entered at $t$ with long-leg multiplier $\lambda_t$ (1 for vega-neutral, $\sqrt{\text{IC}_t}$ for correlation-weighted) has P\&L $\sum_i \lambda_t\tilde w_{i,t}\,\pi^{(i)} - \pi^{(\mathrm{SPX})}$ per unit of index vega, summed over its life. Details on financing, missing quotes and stock splits are in Appendix~\ref{app:engine}.
+
+\paragraph{Inference.} Consecutive tranches overlap by two months, so we use statistics that allow for autocorrelation. Confidence intervals (95\%) come from a block bootstrap with three-month blocks \citep{Kunsch1989}. Regressions use Newey--West standard errors \citep{NeweyWest1987}. When we compare strategies we also report deflated Sharpe ratios, which account for how many strategies we have tried \citep{BaileyLopezdePrado2014}. All formulas are in Appendix~\ref{app:stats}.
 
 \begin{table}[t]
   \centering
@@ -108,8 +221,8 @@ Details on financing, missing quotes and stock splits are in Appendix~\ref{app:e
     \midrule
     Survivorship & Index membership as of each date from CRSP; delisted firms included. \\
     Look-ahead in weights & Weights from the previous month end. \\
-    Look-ahead in signals & Forecasts re-estimated each month on data available at that date (walk-forward); costs used in trading rules are the spreads observed on the entry day. An earlier version of our ML model used exit spreads as a predictor; this is corrected. \\
-    Unrealistic prices & Listed contracts, buy at ask and sell at bid; no interpolated volatilities in P\&L. \\
+    Look-ahead in signals & Forecasts and thresholds re-estimated each month on data available at that date (walk-forward); costs used in trading rules are the spreads observed on the entry day. An earlier version of our ML model used exit spreads as a predictor; this is corrected. Full-sample thresholds are reported only as an in-sample benchmark. \\
+    Unrealistic prices & Listed contracts; mid and full-spread execution both reported; no interpolated volatilities in P\&L. \\
     Corporate actions & Option prices and deltas rescaled when OptionMetrics adjusts strikes for splits; hedge on split-adjusted prices (handles reverse splits). \\
     Data snooping & Original timing rule pre-registered and tested once (Appendix~\ref{app:prereg}); all variants reported; deflated Sharpe ratios with 20 trials. \\
     Small samples & Block-bootstrap confidence intervals on every headline number. \\
@@ -158,63 +271,65 @@ Table~\ref{tab:premium} and Figure~\ref{fig:premium} show three facts.
 \begin{itemize}
   \item \textbf{The premium is large and persistent.} At three months it is positive in 80\% of months and significant in every sub-period except the short 2008--2009 window.
   \item \textbf{It is larger at longer maturities} (8.5 points at three months against 5.1 at one month), consistent with a compensation for the risk of a correlation spike, which a longer option carries for longer.
-  \item \textbf{It is higher when volatility is high.} By VIX terciles the three-month premium is 4.0, 10.2 and 11.3 points. When implied correlation is one point higher, the premium is on average half a point higher (slope 0.51, $t = 6.5$).
+  \item \textbf{It is higher when volatility and implied correlation are high.} By VIX terciles the three-month premium is 4.0, 10.2 and 11.3 points. When implied correlation is one point higher, the premium is on average half a point higher (slope 0.51, $t = 6.5$). Section~\ref{sec:levels} asks whether this can be traded.
 \end{itemize}
 The premium has shrunk since 2020 (4.8 points at three months, 1.6 at one month), plausibly as more capital and more structured-product supply have entered the market for correlation.
 
 \begin{desk}
-\textbf{Both:} 8.5 correlation points are worth about 1.8 vol points on the index per quarter. That is the budget out of which all trading costs must be paid: an investor pays most of it away, a desk trading near mid keeps most of it.
+\textbf{Both:} 8.5 correlation points are worth about 1.8 vol points on the index per quarter. That is the budget out of which all trading costs must be paid: a desk trading near mid keeps most of it, an investor pays a large part of it away.
 \end{desk}
 
 \section{The basic dispersion trade}\label{sec:basic}
 
-\textbf{Short answer:} the textbook vega-neutral trade earns 1.35 vol points per tranche before costs and 0.31 after them, which is not significantly different from zero. Correlation-weighting the long leg raises the net figure to 0.57, which is.
+\textbf{Short answer:} at mid the dispersion trade earns about 1.2 vol points per quarterly tranche, whether vega-neutral or correlation-weighted. The spread is what separates the two: an investor paying it keeps 0.57 with correlation-weighting (significant) and 0.31 without (not significant).
 
-\subsection{Returns before and after costs}
+\subsection{Returns at mid and the impact of the spread}
 
 \begin{table}[t]
   \centering
   \small
-  \caption{The basic trade on listed contracts: short SPX straddle, long straddles on the top-20 members, delta-hedged, held to expiry. Mean P\&L per tranche in vol points per unit of vega, 95\% block-bootstrap CIs in brackets. Sharpe ratios are annualized from non-overlapping tranches. ``Short leg'' and ``Long leg'' are gross of costs; ``Costs'' are entry spreads plus hedging.}
+  \caption{The basic trade on listed contracts: short SPX straddle, long straddles on the top-20 members, delta-hedged, held to expiry. Mean P\&L per tranche in vol points per unit of vega, 95\% block-bootstrap CIs in brackets. \emph{Mid}: options traded at mid, hedging costs paid. \emph{Investor}: options bought at the ask and sold at the bid. Sharpe ratios are annualized from non-overlapping tranches; ``Hit'' is the share of profitable tranches. Short and long legs are at mid; ``Spread'' is the cost of paying the full spread (mid minus investor).}
   \label{tab:basic}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrcccrrr}
+  \begin{tabular}{lrcrrcrrrr}
     \toprule
-    Period & Tranches & Gross & Net & Sharpe (net) & Short leg & Long leg & Costs \\
+    & & \multicolumn{3}{c}{Mid} & \multicolumn{2}{c}{Investor} & & \multicolumn{2}{c}{Legs at mid} \\
+    \cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(lr){9-10}
+    Period & Tranches & Mean [95\% CI] & Sharpe & Hit & Mean [95\% CI] & Sharpe & Spread & Short & Long \\
     \midrule
-    \multicolumn{8}{l}{\textit{Panel A: vega-neutral (textbook)}} \\
-    1996--2000 &  59 & 5.02 [3.50, 6.56] & 3.29 [1.72, 4.90] & 1.42 & 2.96 & 2.06 & 1.74 \\
-    2001--2007 &  84 & 0.19 [$-$0.66, 1.07] & $-$1.12 [$-$1.98, $-$0.25] & $-$0.69 & 2.31 & $-$2.12 & 1.32 \\
-    2008--2010 &  36 & 0.73 [$-$1.38, 3.25] & $-$0.54 [$-$2.68, 1.94] & $-$0.38 & 2.35 & $-$1.62 & 1.28 \\
-    2011--2019 & 108 & 0.63 [0.16, 1.09] & $-$0.06 [$-$0.52, 0.40] & $-$0.05 & 1.57 & $-$0.94 & 0.68 \\
-    2020--2025 &  66 & 1.06 [0.05, 2.06] & 0.51 [$-$0.49, 1.51] & 0.34 & 0.49 & 0.57 & 0.55 \\
-    Full sample & 353 & 1.35 [0.81, 1.93] & 0.31 [$-$0.22, 0.87] & 0.16 & 1.85 & $-$0.51 & 1.04 \\
+    \multicolumn{10}{l}{\textit{Panel A: vega-neutral (textbook)}} \\
+    1996--2000 &  59 & 4.82 [3.30, 6.36] & 2.14 & 85\% & 3.29 [1.72, 4.90] & 1.42 & 1.53 & 2.90 & 1.92 \\
+    2001--2007 &  84 & 0.01 [$-$0.85, 0.89] & $-$0.01 & 50\% & $-$1.12 [$-$1.98, $-$0.25] & $-$0.69 & 1.13 & 2.25 & $-$2.24 \\
+    2008--2010 &  36 & 0.56 [$-$1.55, 3.07] & 0.09 & 58\% & $-$0.54 [$-$2.68, 1.94] & $-$0.38 & 1.10 & 2.30 & $-$1.74 \\
+    2011--2019 & 108 & 0.45 [$-$0.02, 0.91] & 0.41 & 57\% & $-$0.06 [$-$0.52, 0.40] & $-$0.05 & 0.50 & 1.51 & $-$1.06 \\
+    2020--2025 &  66 & 0.87 [$-$0.13, 1.87] & 0.59 & 53\% & 0.51 [$-$0.49, 1.51] & 0.34 & 0.36 & 0.43 & 0.45 \\
+    Full sample & 353 & 1.16 [0.62, 1.74] & 0.59 & 59\% & 0.31 [$-$0.22, 0.87] & 0.16 & 0.86 & 1.80 & $-$0.63 \\
     \midrule
-    \multicolumn{8}{l}{\textit{Panel B: correlation-weighted (long leg $\times\sqrt{\text{IC}}$)}} \\
-    1996--2000 &  59 & 3.98 [2.88, 5.11] & 2.72 [1.61, 3.85] & 1.50 & & & \\
-    2001--2007 &  84 & 0.99 [0.40, 1.57] & $-$0.02 [$-$0.61, 0.57] & $-$0.02 & & & \\
-    2008--2010 &  36 & 0.75 [$-$0.29, 1.87] & $-$0.36 [$-$1.46, 0.82] & $-$0.29 & & & \\
-    2011--2019 & 108 & 0.84 [0.37, 1.28] & 0.29 [$-$0.18, 0.72] & 0.31 & & & \\
-    2020--2025 &  66 & 0.76 [$-$0.01, 1.51] & 0.38 [$-$0.40, 1.13] & 0.34 & & & \\
-    Full sample & 353 & 1.38 [0.99, 1.77] & 0.57 [0.21, 0.94] & 0.40 & & & 0.81 \\
+    \multicolumn{10}{l}{\textit{Panel B: correlation-weighted (long leg $\times\sqrt{\text{IC}}$)}} \\
+    1996--2000 &  59 & 3.83 [2.74, 4.96] & 2.13 & 85\% & 2.72 [1.61, 3.85] & 1.50 & 1.12 & & \\
+    2001--2007 &  84 & 0.85 [0.27, 1.44] & 0.70 & 69\% & $-$0.02 [$-$0.61, 0.57] & $-$0.02 & 0.87 & & \\
+    2008--2010 &  36 & 0.61 [$-$0.44, 1.73] & 0.30 & 58\% & $-$0.36 [$-$1.46, 0.82] & $-$0.29 & 0.98 & & \\
+    2011--2019 & 108 & 0.70 [0.23, 1.15] & 0.73 & 72\% & 0.29 [$-$0.18, 0.72] & 0.31 & 0.42 & & \\
+    2020--2025 &  66 & 0.63 [$-$0.14, 1.37] & 0.56 & 65\% & 0.38 [$-$0.40, 1.13] & 0.34 & 0.25 & & \\
+    Full sample & 353 & 1.24 [0.86, 1.63] & 0.86 & 71\% & 0.57 [0.21, 0.94] & 0.40 & 0.67 & & \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/fig_basic_cumulative.png}
-  \caption{Cumulative net P\&L of the monthly ladder (three tranches open, one-third of the vega budget each). The short SPX leg earns steadily but drops sharply in 2008 and 2020; the long single-stock leg loses steadily except in crises; the vega-neutral dispersion trade (blue) earns its money before 2002; the correlation-weighted version (orange) is smoother.}
+  \includegraphics[width=0.95\textwidth]{figures/fig_mid_cumulative.png}
+  \caption{Cumulative P\&L of the monthly ladder (three tranches open, one-third of the vega budget each), at mid (solid) and for an investor paying the full spread (dashed). The short SPX leg earns steadily but drops sharply in 2008 and 2020; the long single-stock leg loses steadily except in crises; the correlation-weighted dispersion trade (navy) is the smoothest line. The gap between solid and dashed lines is the spread.}
   \label{fig:basiccum}
 \end{figure}
 
-Table~\ref{tab:basic} and Figure~\ref{fig:basiccum} show the anatomy of the trade.
+Table~\ref{tab:basic} and Figure~\ref{fig:basiccum} show the anatomy of the trade, at mid first.
 \begin{itemize}
-  \item \textbf{The short index leg earns the premium}: 1.85 vol points per tranche before costs, close to the 1.8 predicted by Section~\ref{sec:nutshell}.
-  \item \textbf{The long single-stock leg loses on average} ($-0.51$ before costs). This is consistent with the evidence that delta-hedged single-stock options lose money on average \citep{CaoHan2013}. The exception is 1996--2000, when single-stock realized volatility exploded during the technology bubble.
-  \item \textbf{Costs eat most of the gross edge.} Spreads and hedging cost 1.04 vol points per tranche, against a gross P\&L of 1.35. Single-stock spreads were much wider before decimalization (2001) and the penny pilot (2007); after 2011 costs fall to about 0.6 per tranche.
-  \item \textbf{The net result is concentrated.} The vega-neutral trade is profitable in 1996--2000, loses in 2001--2010 and is about flat afterwards; over the full sample its net mean is not significantly different from zero.
-  \item \textbf{Correlation-weighting helps in every period from 2001 to 2019.} With a smaller long leg the trade loses less on single-stock options and pays less in spreads. The net mean rises to 0.57 (CI 0.21--0.94) and is positive in 2011--2025 as well (0.32 per tranche).
+  \item \textbf{The short index leg earns the premium}: 1.80 vol points per tranche at mid, close to the 1.8 predicted by Section~\ref{sec:nutshell}.
+  \item \textbf{The long single-stock leg loses on average} ($-0.63$ at mid). This is consistent with the evidence that delta-hedged single-stock options lose money on average \citep{CaoHan2013}. The exceptions are 1996--2000, when single-stock realized volatility exploded during the technology bubble, and 2020--2025.
+  \item \textbf{At mid both versions earn about 1.2 vol points per tranche.} The correlation-weighted trade is positive in every sub-period and significantly so in three of five; it wins in 71\% of tranches. The vega-neutral trade earns its money in 1996--2000 and is about flat in 2001--2007. Hedging costs, which are always paid, take about 0.2 vol points per tranche.
+  \item \textbf{The spread is the largest cost.} Paying the full spread costs 0.86 vol points per tranche on the vega-neutral book and 0.67 on the correlation-weighted book, which buys fewer single-stock options. Single-stock spreads were much wider before decimalization (2001) and the penny pilot (2007); after 2011 the spread costs 0.25--0.5 per tranche.
+  \item \textbf{After the spread, correlation-weighting is what keeps the trade alive.} The investor's vega-neutral mean (0.31) is not significantly different from zero; the correlation-weighted mean (0.57, CI 0.21--0.94) is, and it is positive in 2011--2025 as well.
 \end{itemize}
 
 \subsection{Which implementation choices matter}
@@ -222,130 +337,143 @@ Table~\ref{tab:basic} and Figure~\ref{fig:basiccum} show the anatomy of the trad
 \begin{table}[t]
   \centering
   \small
-  \caption{Implementation choices, full sample, P\&L per tranche (vol points per unit vega).}
+  \caption{Implementation choices, full sample, P\&L per tranche (vol points per unit vega) at mid and for an investor paying the full spread. Sharpe ratios annualized from non-overlapping tranches.}
   \label{tab:impl}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrrcrrr}
+  \begin{tabular}{lcrcrr}
     \toprule
-    Variant & Gross & Costs & Net [95\% CI] & Sharpe & 1996--2010 & 2011--2025 \\
+    & \multicolumn{2}{c}{Mid} & \multicolumn{2}{c}{Investor} & \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Variant & Mean [95\% CI] & Sharpe & Mean [95\% CI] & Sharpe & Spread cost \\
     \midrule
-    Top-20, vega-neutral, held to expiry          & 1.35 & 1.04 & 0.31 [$-$0.22, 0.87] & 0.16 & 0.45 & 0.16 \\
-    Top-50, vega-neutral, held to expiry          & 1.41 & 1.10 & 0.31 [$-$0.19, 0.86] & 0.17 & 0.50 & 0.13 \\
-    Top-20, vega-neutral, exit 10 days early      & 1.29 & 1.82 & $-$0.52 [$-$1.01, $-$0.01] & $-$0.30 & $-$0.55 & $-$0.50 \\
-    Top-50, vega-neutral, exit 10 days early      & 1.32 & 1.94 & $-$0.62 [$-$1.08, $-$0.15] & $-$0.39 & $-$0.63 & $-$0.61 \\
-    Top-20, correlation-weighted, held to expiry  & 1.38 & 0.81 & 0.57 [0.21, 0.94] & 0.40 & 0.81 & 0.32 \\
+    Top-20, vega-neutral, held to expiry          & 1.16 [0.62, 1.74] & 0.59 & 0.31 [$-$0.22, 0.87] & 0.16 & 0.86 \\
+    Top-50, vega-neutral, held to expiry          & 1.23 [0.70, 1.80] & 0.66 & 0.31 [$-$0.19, 0.86] & 0.17 & 0.91 \\
+    Top-20, vega-neutral, exit 10 days early      & 1.11 [0.60, 1.65] & 0.61 & $-$0.52 [$-$1.01, $-$0.01] & $-$0.30 & 1.64 \\
+    Top-50, vega-neutral, exit 10 days early      & 1.14 [0.65, 1.65] & 0.67 & $-$0.62 [$-$1.08, $-$0.15] & $-$0.39 & 1.76 \\
+    Top-20, correlation-weighted, held to expiry  & 1.24 [0.86, 1.63] & 0.86 & 0.57 [0.21, 0.94] & 0.40 & 0.67 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 Table~\ref{tab:impl} isolates three choices.
 \begin{itemize}
-  \item \textbf{Paying the spread once is the largest single effect.} Closing ten days before expiry adds an exit spread on 21 straddles and turns a small profit into a significant loss ($-0.52$).
-  \item \textbf{Basket size matters little.} Twenty names give the same result as fifty: the extra names add diversification but also spreads.
-  \item \textbf{Correlation-weighting matters.} It adds 0.26 vol points per tranche, cuts costs by a fifth, and, as Section~\ref{sec:risk} shows, reduces drawdowns by two-thirds.
+  \item \textbf{At mid, implementation hardly changes the return}: every variant earns 1.1--1.2 vol points per tranche. Basket size and exit date do not matter when the spread is not paid.
+  \item \textbf{At mid, correlation-weighting improves risk.} The Sharpe ratio rises from 0.59 to 0.86 and, as Section~\ref{sec:risk} shows, the maximum drawdown falls from 17.3 to 7.8, as Proposition~\ref{prop:cw} predicts: removing the long-volatility component removes the slow bleed of a long single-stock leg in calm markets.
+  \item \textbf{For the investor, paying the spread once is the largest single effect.} Closing ten days before expiry adds an exit spread on 21 straddles (spread cost 1.64 instead of 0.86) and turns a small profit into a significant loss ($-0.52$). Correlation-weighting adds 0.26 vol points per tranche, because it both removes the long-volatility bias and buys fewer single-stock options.
 \end{itemize}
 
 \subsection{Is it compensation for standard risk factors?}
 
-We regress net tranche P\&L on the market, size, value, profitability, investment \citep{FamaFrench2015} and momentum \citep{Carhart1997} factors and on the change in VIX, all summed over the tranche's life.
+We regress tranche P\&L on the market, size, value, profitability, investment \citep{FamaFrench2015} and momentum \citep{Carhart1997} factors and on the change in VIX, all summed over the tranche's life, and, in a last specification, on the P\&L of a short SPX straddle traded on the same terms.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{Factor regressions of net tranche P\&L (vol points). Newey--West $t$-statistics with two lags.}
+  \caption{Factor regressions of tranche P\&L (vol points), at mid and for the investor. Newey--West $t$-statistics with two lags. ``Slope'' is the market beta, except in the last row of each panel, where it is the loading on the P\&L of a short SPX straddle.}
   \label{tab:factors}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrrr}
     \toprule
     & \multicolumn{3}{c}{Vega-neutral} & \multicolumn{3}{c}{Correlation-weighted} \\
     \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-    Model & Alpha ($t$) & Market beta ($t$) & $R^2$ & Alpha ($t$) & Market beta ($t$) & $R^2$ \\
+    Model & Alpha ($t$) & Slope ($t$) & $R^2$ & Alpha ($t$) & Slope ($t$) & $R^2$ \\
     \midrule
-    CAPM                        & 0.69 (2.5) & $-$0.15 ($-$5.1) & 0.12 & 0.62 (3.1) & $-$0.02 ($-$0.8) & 0.00 \\
-    FF5 + momentum              & 0.65 (2.1) & $-$0.13 ($-$3.6) & 0.16 & 0.54 (2.6) & 0.00 ($-$0.1) & 0.08 \\
+    \multicolumn{7}{l}{\textit{Panel A: mid}} \\
+    CAPM                         & 1.54 (5.5) & $-$0.15 ($-$4.8) & 0.11 & 1.27 (6.2) & $-$0.01 ($-$0.7) & 0.00 \\
+    FF5 + momentum               & 1.49 (4.7) & $-$0.13 ($-$3.4) & 0.15 & 1.20 (5.4) & 0.00 (0.1) & 0.07 \\
+    FF5 + momentum + $\Delta$VIX & 1.52 (4.8) & $-$0.14 ($-$3.1) & 0.15 & 1.36 (5.8) & $-$0.07 ($-$2.1) & 0.10 \\
+    Short SPX straddle           & 1.26 (3.9) & $-$0.06 ($-$0.7) & 0.01 & 0.67 (3.5) & 0.32 (6.9) & 0.30 \\
+    \midrule
+    \multicolumn{7}{l}{\textit{Panel B: investor}} \\
+    CAPM                         & 0.69 (2.5) & $-$0.15 ($-$5.1) & 0.12 & 0.62 (3.1) & $-$0.02 ($-$0.8) & 0.00 \\
+    FF5 + momentum               & 0.65 (2.1) & $-$0.13 ($-$3.6) & 0.16 & 0.54 (2.6) & 0.00 ($-$0.1) & 0.08 \\
     FF5 + momentum + $\Delta$VIX & 0.65 (2.1) & $-$0.13 ($-$3.0) & 0.16 & 0.67 (3.1) & $-$0.06 ($-$2.0) & 0.10 \\
-    Short SPX straddle only     & 0.42 (1.4) & & 0.01 & 0.13 (0.7) & & 0.29 \\
+    Short SPX straddle           & 0.42 (1.4) & $-$0.08 ($-$1.0) & 0.01 & 0.13 (0.7) & 0.31 (6.9) & 0.29 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 \begin{itemize}
-  \item \textbf{Equity factors do not explain the return} (Table~\ref{tab:factors}). Alphas are positive and significant in all equity-factor models.
-  \item \textbf{The vega-neutral trade has a negative market beta}: it gains when the market falls, because it is long the level of volatility (Section~\ref{sec:nutshell}). Correlation-weighting removes the beta almost entirely.
-  \item \textbf{The correlation-weighted trade is largely the index volatility premium.} Its P\&L loads on the P\&L of a short SPX straddle (slope 0.31, $t = 6.9$, $R^2 = 0.29$), and once that is controlled for, its alpha is small and insignificant. In other words, the improved trade earns the index variance premium \citep{CarrWu2009} in a form with far smaller crash exposure, which is the subject of the next section.
+  \item \textbf{Equity factors do not explain the return} (Table~\ref{tab:factors}). At mid, alphas are 1.2--1.5 vol points per tranche with $t$-statistics between 4.7 and 6.2; for the investor they are 0.5--0.7 and still significant.
+  \item \textbf{The vega-neutral trade has a negative market beta}: it gains when the market falls, because it is long the level of volatility (Proposition~\ref{prop:cw}). Correlation-weighting removes the beta almost entirely.
+  \item \textbf{At mid, dispersion earns more than the index volatility premium.} The correlation-weighted P\&L loads on the P\&L of a short SPX straddle (slope 0.32, $t = 6.9$, $R^2 = 0.30$), but at mid its alpha after this control is still 0.67 vol points per tranche ($t = 3.5$). For the investor the same alpha is 0.13 ($t = 0.7$): after the full spread, what is left is essentially the index variance premium \citep{CarrWu2009} in a form with far smaller crash exposure. The part of the premium that is specific to \emph{correlation} is earned only by whoever trades close to mid.
 \end{itemize}
 
 \begin{desk}
-\textbf{Investors:} hold to expiry, trade 20 names, size the long leg by $\sqrt{\text{IC}}$; expect about 0.3--0.6 vol points per tranche net, with long flat periods. Exiting early doubles the spread and is the most expensive mistake. \textbf{Market makers:} at mid the same trades earn 1.1--1.2 vol points per tranche, and exiting early costs little (Section~\ref{sec:spread}).
+\textbf{Market makers:} at mid every variant earns 1.1--1.2 vol points per tranche; correlation-weighting mainly halves the drawdown, and the book earns a significant alpha even over a short SPX straddle. \textbf{Investors:} hold to expiry, trade 20 names, size the long leg by $\sqrt{\text{IC}}$; expect about 0.3--0.6 vol points per tranche, with long flat periods. Exiting early doubles the spread and is the most expensive mistake.
 \end{desk}
 
 \section{Risks: what happens in the tails?}\label{sec:risk}
 
-\textbf{Short answer:} selling SPX straddles alone earns more on average, but it is a crash-exposed strategy with fat left tails. Dispersion keeps part of that return with a fraction of the tail risk.
+\textbf{Short answer:} selling SPX straddles alone earns more on average, but it is a crash-exposed strategy with fat left tails. Correlation-weighted dispersion keeps 70\% of that carry at mid (40\% for the investor) with crash losses an order of magnitude smaller.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{Distribution of net P\&L per tranche (vol points per unit vega) and ladder drawdowns (per unit of vega budget). VaR and CVaR are losses: CVaR$_{5\%}$ is the average loss in the worst 5\% of tranches.}
+  \caption{Distribution of P\&L per tranche (vol points per unit vega), ladder Sharpe ratios and drawdowns (per unit of vega budget). VaR and CVaR are losses: CVaR$_{5\%}$ is the average loss in the worst 5\% of tranches.}
   \label{tab:tails}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrrrrrrrrr}
+  \begin{tabular}{lrrrrrrrrrr}
     \toprule
-    & Mean & S.d. & Skew & VaR$_{5\%}$ & CVaR$_{5\%}$ & CVaR$_{1\%}$ & Worst & Worst month & Max DD \\
+    & Mean & S.d. & Skew & VaR$_{5\%}$ & CVaR$_{5\%}$ & CVaR$_{1\%}$ & Worst & Sharpe (ladder) & Worst month & Max DD \\
     \midrule
-    Short SPX straddle alone        & 1.45 & 4.99 & $-$1.84 & 5.9 & 12.7 & 24.0 & $-$28.0 & $-$18.8 & 28.5 \\
-    Long top-20 straddles alone     & $-$1.14 & 6.61 & 1.93 & 9.7 & 12.2 & 16.3 & $-$19.2 & $-$12.2 & 164.6 \\
-    Dispersion, vega-neutral        & 0.31 & 3.87 & 0.87 & 5.3 & 7.0 & 10.1 & $-$10.6 & $-$4.8 & 48.9 \\
-    Dispersion, correlation-weighted & 0.57 & 2.86 & 0.22 & 4.3 & 5.7 & 7.7 & $-$9.2 & $-$3.9 & 15.6 \\
+    \multicolumn{11}{l}{\textit{Panel A: mid}} \\
+    Short SPX straddle alone         & 1.80 & 5.03 & $-$1.77 & 5.7 & 12.4 & 23.8 & $-$27.8 & 0.87 & $-$18.7 & 27.8 \\
+    Long top-20 straddles alone      & $-$0.63 & 6.60 & 1.96 & 8.9 & 11.6 & 15.3 & $-$18.1 & $-$0.23 & $-$11.8 & 134.3 \\
+    Dispersion, vega-neutral         & 1.16 & 3.92 & 1.02 & 4.3 & 5.8 & 8.4 & $-$9.2 & 0.76 & $-$4.1 & 17.3 \\
+    Dispersion, correlation-weighted & 1.24 & 2.92 & 0.42 & 3.5 & 5.0 & 6.6 & $-$6.9 & 1.09 & $-$3.5 & 7.8 \\
+    \midrule
+    \multicolumn{11}{l}{\textit{Panel B: investor}} \\
+    Short SPX straddle alone         & 1.45 & 4.99 & $-$1.84 & 5.9 & 12.7 & 24.0 & $-$28.0 & 0.71 & $-$18.8 & 28.5 \\
+    Long top-20 straddles alone      & $-$1.14 & 6.61 & 1.93 & 9.7 & 12.2 & 16.3 & $-$19.2 & $-$0.42 & $-$12.2 & 164.6 \\
+    Dispersion, vega-neutral         & 0.31 & 3.87 & 0.87 & 5.3 & 7.0 & 10.1 & $-$10.6 & 0.20 & $-$4.8 & 48.9 \\
+    Dispersion, correlation-weighted & 0.57 & 2.86 & 0.22 & 4.3 & 5.7 & 7.7 & $-$9.2 & 0.51 & $-$3.9 & 15.6 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \begin{minipage}{0.48\textwidth}
-    \includegraphics[width=\textwidth]{figures/fig_basic_distribution.png}
-  \end{minipage}\hfill
-  \begin{minipage}{0.5\textwidth}
-    \includegraphics[width=\textwidth]{figures/fig_stress.png}
-  \end{minipage}
-  \caption{Left: distribution of net P\&L per tranche; the short SPX straddle has a long left tail, dispersion does not. Right: cumulative ladder P\&L during stress episodes; the short SPX straddle loses in almost every episode, the vega-neutral dispersion trade gains in the largest ones.}
+  \includegraphics[width=\textwidth]{figures/fig_mid_tails.png}
+  \caption{Left: distribution of P\&L per tranche at mid; the short SPX straddle has a long left tail, correlation-weighted dispersion does not. Right: cumulative ladder P\&L during stress episodes at mid (bars) and for the investor (black markers). The short SPX straddle loses in almost every episode; the vega-neutral dispersion trade gains in the largest ones; the correlation-weighted trade stays close to zero.}
   \label{fig:tails}
 \end{figure}
 
 \begin{table}[t]
   \centering
   \small
-  \caption{Stress episodes: cumulative net P\&L of the ladder over each window, vol points per unit of vega budget. VN = vega-neutral, CW = correlation-weighted.}
+  \caption{Stress episodes: cumulative P\&L of the ladder over each window, vol points per unit of vega budget, at mid and for the investor. VN = vega-neutral, CW = correlation-weighted.}
   \label{tab:stress}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrrrrr}
+  \begin{tabular}{lrrrrrrrr}
     \toprule
-    Episode & Short SPX & Long basket & Dispersion (VN) & Dispersion (CW) & VIX peak \\
+    & \multicolumn{4}{c}{Mid} & \multicolumn{3}{c}{Investor} & \\
+    \cmidrule(lr){2-5}\cmidrule(lr){6-8}
+    Episode & Short SPX & Long basket & VN & CW & Short SPX & VN & CW & VIX peak \\
     \midrule
-    LTCM / Russia, Aug--Oct 1998     &   0.9 &  5.8 &  6.6 &  4.5 & 45.7 \\
-    9/11, Sep--Oct 2001              & $-$2.8 &  3.0 &  0.2 & $-$1.2 & 43.7 \\
-    Bear market, Jul--Oct 2002       & $-$6.3 & 10.7 &  4.4 &  0.5 & 45.1 \\
-    Lehman, Sep--Nov 2008            & $-$25.1 & 37.2 & 12.1 & $-$1.6 & 80.9 \\
-    Flash crash, May--Jun 2010       & $-$4.7 &  2.2 & $-$2.5 & $-$3.3 & 45.8 \\
-    US downgrade, Aug--Sep 2011      & $-$7.1 &  7.8 &  0.7 & $-$1.5 & 48.0 \\
-    China devaluation, Aug--Sep 2015 & $-$3.2 &  2.7 & $-$0.6 & $-$1.8 & 40.7 \\
-    Volmageddon, Feb--Mar 2018       & $-$6.5 &  6.3 & $-$0.2 & $-$3.4 & 37.3 \\
-    Covid, Feb--Apr 2020             & $-$23.5 & 31.8 &  8.3 & $-$3.0 & 82.7 \\
-    Yen carry unwind, Jul--Aug 2024  & $-$3.1 &  0.8 & $-$2.3 & $-$2.8 & 38.6 \\
+    LTCM / Russia, Aug--Oct 1998     &   1.6 &  7.1 &  8.6 &  6.2 &   0.9 &  6.6 &  4.5 & 45.7 \\
+    9/11, Sep--Oct 2001              & $-$2.5 &  3.5 &  1.0 & $-$0.5 & $-$2.8 &  0.2 & $-$1.2 & 43.7 \\
+    Bear market, Jul--Oct 2002       & $-$5.5 & 11.9 &  6.4 &  2.1 & $-$6.3 &  4.4 &  0.5 & 45.1 \\
+    Lehman, Sep--Nov 2008            & $-$23.9 & 38.0 & 14.1 &  0.1 & $-$25.1 & 12.1 & $-$1.6 & 80.9 \\
+    Flash crash, May--Jun 2010       & $-$4.3 &  2.4 & $-$1.9 & $-$2.7 & $-$4.7 & $-$2.5 & $-$3.3 & 45.8 \\
+    US downgrade, Aug--Sep 2011      & $-$6.7 &  8.0 &  1.3 & $-$0.9 & $-$7.1 &  0.7 & $-$1.5 & 48.0 \\
+    China devaluation, Aug--Sep 2015 & $-$2.9 &  2.9 &  0.0 & $-$1.2 & $-$3.2 & $-$0.5 & $-$1.8 & 40.7 \\
+    Volmageddon, Feb--Mar 2018       & $-$6.4 &  6.6 &  0.1 & $-$3.2 & $-$6.5 & $-$0.2 & $-$3.4 & 37.3 \\
+    Covid, Feb--Apr 2020             & $-$23.4 & 32.5 &  9.1 & $-$2.3 & $-$23.5 &  8.3 & $-$3.0 & 82.7 \\
+    Yen carry unwind, Jul--Aug 2024  & $-$3.1 &  0.9 & $-$2.2 & $-$2.8 & $-$3.1 & $-$2.3 & $-$2.8 & 38.6 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-\paragraph{The short index straddle.} Table~\ref{tab:tails} confirms the common intuition and quantifies it. Selling SPX straddles earns 1.45 vol points per tranche net, with a ladder Sharpe ratio of 0.71 (CI 0.24--1.29). But the distribution is strongly negatively skewed ($-1.8$): the worst 1\% of tranches lose 24 vol points on average, the worst single tranche 28. In the ladder, Lehman and Covid each cost about 24--25 vol points of the vega budget (Table~\ref{tab:stress}), wiping out three to four years of carry. This is the textbook profile of a short-volatility strategy: steady gains, sudden large losses.
+\paragraph{The short index straddle.} Table~\ref{tab:tails} confirms the common intuition and quantifies it. At mid, selling SPX straddles earns 1.80 vol points per tranche with a ladder Sharpe ratio of 0.87 (CI 0.38--1.49); for the investor, 1.45 and 0.71. But the distribution is strongly negatively skewed ($-1.8$): the worst 1\% of tranches lose 24 vol points on average, the worst single tranche 28. In the ladder, Lehman and Covid each cost 23--25 vol points of the vega budget whatever the execution (Table~\ref{tab:stress}), wiping out three to four years of carry. This is the textbook profile of a short-volatility strategy: steady gains, sudden large losses. Because index options are cheap to trade, execution hardly matters for this trade.
 
-\paragraph{Dispersion.} The long single-stock leg is a crash hedge: it gains 37 vol points in the Lehman window and 32 in Covid, because single-stock volatility explodes along with index volatility.
+\paragraph{Dispersion.} The long single-stock leg is a crash hedge: at mid it gains 38 vol points in the Lehman window and 32 in Covid, because single-stock volatility explodes along with index volatility.
 \begin{itemize}
-  \item The \textbf{vega-neutral} trade over-hedges. It has positive skew and makes money in the large crashes (+12 in 2008, +8 in 2020), but pays for it with a slow bleed in calm markets: its maximum drawdown, 49 vol points, comes from the gradual losses of 2001--2010, not from a crash.
-  \item The \textbf{correlation-weighted} trade is close to neutral in crises. It loses 1.5--3.4 vol points in each of the stress episodes since 2008 (against 3--25 for the short SPX straddle), and its maximum drawdown is 15.6. Per unit of tail risk (mean divided by CVaR$_{5\%}$) it earns about the same as the short SPX straddle (0.10 against 0.11), but with a far less dangerous worst case.
+  \item The \textbf{vega-neutral} trade over-hedges. It has positive skew and makes money in the large crashes ($+14$ in 2008, $+9$ in 2020 at mid), but pays for it with a slow bleed in calm markets: its maximum drawdown (17.3 at mid, 48.9 for the investor) comes from the gradual losses of 2001--2010, not from a crash. This is the long-volatility component of Proposition~\ref{prop:cw} at work.
+  \item The \textbf{correlation-weighted} trade is close to neutral in crises. At mid it made $+0.1$ in the Lehman window and lost between 0.9 and 3.2 vol points in each of the other stress episodes since 2008 (against 2.9--23.4 for the short SPX straddle); its maximum drawdown is 7.8. Its small crash losses are the second-order cross term of Appendix~\ref{app:theory}: when volatilities and correlation rise together, index volatility rises more than the first-order hedge assumes. Per unit of tail risk (mean divided by CVaR$_{5\%}$) it earns 0.25 at mid against 0.14 for the short SPX straddle; for the investor the two are equal (0.10 and 0.11), but the dispersion trade has a far less dangerous worst case.
 \end{itemize}
 
-\paragraph{Worst tranches.} The five worst vega-neutral tranches started in November 2008, March 2001, November 2002, March 2009 and April 2001, all after a volatility spike (VIX between 28 and 54 at entry). In each case single-stock volatility, bought at high prices, collapsed faster than index volatility. Buying single-stock volatility right after a crash is the main risk of dispersion, the mirror image of the crash risk of selling index volatility.
+\paragraph{Worst tranches.} The five worst vega-neutral tranches started in November 2008, March 2001, November 2002, March 2009 and April 2001, all after a volatility spike (VIX between 28 and 54 at entry). In each case single-stock volatility, bought at high prices, collapsed faster than index volatility. Buying single-stock volatility right after a crash is the main risk of dispersion, the mirror image of the crash risk of selling index volatility. It is also why trading only when implied correlation is very high does not help (Section~\ref{sec:levels}).
 
 \paragraph{Risks the backtest does not capture.} Several risks are absent from, or understated by, a daily end-of-day simulation:
 \begin{itemize}
@@ -354,16 +482,16 @@ We regress net tranche P\&L on the market, size, value, profitability, investmen
   \item \textbf{Margin and capital.} A short index straddle requires margin that rises with volatility. Exchange margin on a dispersion book is not netted across underlyings, so the capital tied up is larger than the net risk suggests.
   \item \textbf{Early exercise and pin risk.} Single-stock options are American; early exercise (mainly calls before dividends) is ignored. Holding to expiry creates pin risk on names that finish near the strike.
   \item \textbf{Settlement.} SPX options settle on the opening price of expiry day; we approximate it with the close.
-  \item \textbf{Capacity.} Quotes are for small size; at desk scale, single-stock options would be traded through the spread.
+  \item \textbf{Capacity and mid fills.} Quotes are for small size; at desk scale, single-stock options would be traded through the spread, and a market maker obtains mid only on average, on part of its flow.
 \end{itemize}
 
 \begin{desk}
-\textbf{Both:} naked short index volatility is the higher-carry trade, but it loses a quarter of a vega budget in a single crash. A correlation-weighted dispersion book keeps about 40\% of the carry with crash losses an order of magnitude smaller. The main dispersion-specific risk is buying single-stock volatility just after a spike. \textbf{Market makers:} exchange margin is not netted across underlyings, so the capital tied up exceeds the net risk.
+\textbf{Both:} naked short index volatility is the higher-carry trade, but it loses a quarter of a vega budget in a single crash, whoever executes it. A correlation-weighted dispersion book keeps about 70\% of the carry at mid (40\% for the investor) with crash losses an order of magnitude smaller. The main dispersion-specific risk is buying single-stock volatility just after a spike. \textbf{Market makers:} exchange margin is not netted across underlyings, so the capital tied up exceeds the net risk.
 \end{desk}
 
 \section{The proposed strategy: richness-sized, correlation-weighted dispersion}\label{sec:timing}
 
-\textbf{Short answer:} the proposed strategy combines the two implementation fixes of Section~\ref{sec:basic} (top-20 basket, held to expiry, long leg $\times\sqrt{\text{IC}}$) with a trading signal: it sells correlation only when implied correlation is rich relative to our forecast of realized correlation, net of the cost observed that day, and sizes each tranche by how rich it is. It is profitable after costs and uses half the vega and half the drawdown of trading every month. But per unit of risk it earns the same as trading every month: the gain comes from the implementation, not from the signal.
+\textbf{Short answer:} the proposed strategy combines the implementation of Section~\ref{sec:basic} (top-20 basket, held to expiry, long leg $\times\sqrt{\text{IC}}$) with a trading signal: it sells correlation only when implied correlation is rich relative to our forecast of realized correlation, net of the cost of trading that day, and sizes each tranche by how rich it is. At mid it has a Sharpe ratio of 0.75 using three-quarters of the vega budget; for the investor, 0.23 using little more than half. In both cases its Sharpe ratio is the same as, or slightly below, that of trading every month: the signal decides how much to trade, not which months are better.
 
 \subsection{Overview}
 
@@ -378,11 +506,11 @@ On each entry date $t$ (first trading day of the month) the strategy goes throug
 
 \subsection{Step 1: forecasting realized correlation}
 
-Realized correlation is persistent at several horizons, so we use a heterogeneous autoregressive (HAR) model \citep{Corsi2009}. Its target is the average correlation realized over the next 63 trading days, the life of a three-month tranche. Its inputs are realized correlation over the past month, quarter and year, plus implied correlation. To keep forecasts inside $[-1, 1]$ and errors closer to normal, all correlations enter through the Fisher transform $z(x) = \operatorname{atanh}(x)$:
+Realized correlation is persistent at several horizons, so we use a heterogeneous autoregressive (HAR) model \citep{Corsi2009}. Its target is the average correlation realized over the next 63 trading days, the life of a three-month tranche. Its inputs are realized correlation over the past month, quarter and year, plus implied correlation. To keep forecasts inside $(-1, 1)$ and errors closer to normal, all correlations enter through the Fisher transform $z(x) = \operatorname{atanh}(x) = \tfrac12\ln\frac{1+x}{1-x}$ (Appendix~\ref{app:theory}):
 \begin{equation}\label{eq:har}
   z\bigl(\mathrm{RC}^{(63)}_{t \to t+63}\bigr) = a + b_1\, z(\mathrm{RC}^{(21)}_t) + b_2\, z(\mathrm{RC}^{(63)}_t) + b_3\, z(\mathrm{RC}^{(252)}_t) + b_4\, z(\mathrm{IC}_t) + \varepsilon_t,
 \end{equation}
-where $\mathrm{RC}^{(n)}_t$ is the average correlation (equation~\eqref{eq:avgcorr} with realized volatilities of daily log returns) over the $n$ trading days up to $t$. The forecast is $\widehat{\mathrm{RC}}_t = \tanh(\hat a + \hat b_1 z(\cdot) + \dots)$.
+where $\mathrm{RC}^{(n)}_t$ is the average correlation (equation~\eqref{eq:avgcorr} with realized volatilities of daily log returns) over the $n$ trading days up to $t$. The forecast is $\widehat{\mathrm{RC}}_t = \tanh(\hat a + \hat b_1 z(\mathrm{RC}^{(21)}_t) + \dots + \hat b_4 z(\mathrm{IC}_t))$.
 
 \paragraph{Walk-forward estimation.} The model is re-estimated every month by OLS on all past entry dates whose 63-day target window had already ended at $t$ (an expanding window, at least 36 observations). The first forecast is for April 2000. With each estimation we also record the in-sample root mean squared error, $\mathrm{RMSE}_t$, in correlation units, which measures how uncertain the forecast is.
 
@@ -416,28 +544,28 @@ Richness is the excess of implied over forecast realized correlation:
 \begin{equation}\label{eq:rich}
   R_t = \mathrm{IC}_t - \widehat{\mathrm{RC}}_t .
 \end{equation}
-It averages 7.7 correlation points, close to the realized premium of Section~\ref{sec:premium}, and ranges from $-6.6$ to $+24.8$ (Figure~\ref{fig:richsig}).
+It averages 7.7 correlation points, close to the realized premium of Section~\ref{sec:premium}, and ranges from $-6.6$ to $+24.8$ (Figure~\ref{fig:richsig}). By~\eqref{eq:decomp}, $R_t$ is the forecast of the premium term of a correlation-neutral book, in correlation units.
 
 \subsection{Step 3: the cost hurdle}
 
-Richness is worth trading only if it pays for the costs. Costs are paid in vol points; richness is measured in correlation points. The hurdle converts one into the other.
+Richness is worth trading only if it pays for the costs. Costs are paid in vol points; richness is measured in correlation points. The hurdle converts one into the other with equation~\eqref{eq:costconv}.
 
-\paragraph{Cost of a tranche in vol points.} For each straddle $x$ selected on date $t$ (SPX and the top-20 names), the entry cost per unit of vega is the half-spread observed that day:
+\paragraph{Cost of a tranche in vol points.} For each straddle $x$ selected on date $t$ (SPX and the top-20 names), the quoted half-spread per unit of vega is
 \begin{equation}\label{eq:hs}
   h_{x,t} = \frac{\tfrac12\bigl(\mathrm{ask}^{C}_{x,t} - \mathrm{bid}^{C}_{x,t}\bigr) + \tfrac12\bigl(\mathrm{ask}^{P}_{x,t} - \mathrm{bid}^{P}_{x,t}\bigr)}{\nu^{C}_{x,t} + \nu^{P}_{x,t}} ,
 \end{equation}
-with $\nu$ the vega of the call and of the put per vol point. Since the strategy holds to expiry, there is no exit spread. Adding the expected hedging cost $\bar H_t$ (the average hedging cost of all tranches already closed at $t$), the cost of a tranche with one unit of SPX vega is
+with $\nu$ the vega of the call and of the put per vol point. Since the strategy holds to expiry, there is no exit spread. A trader who pays a fraction $f$ of the half-spread (Section~\ref{sec:data}) and expects hedging cost $\bar H_t$ (the average hedging cost of all tranches already closed at $t$) pays, for a tranche with one unit of SPX vega,
 \begin{equation}\label{eq:costt}
-  \kappa_t = h_{\mathrm{SPX},t} + \sqrt{\mathrm{IC}_t}\sum_{i=1}^{20}\tilde w_{i,t}\, h_{i,t} + \bar H_t ,
+  \kappa_t(f) = f\Bigl[h_{\mathrm{SPX},t} + \sqrt{\mathrm{IC}_t}\sum_{i=1}^{20}\tilde w_{i,t}\, h_{i,t}\Bigr] + \bar H_t ,
 \end{equation}
 where $\tilde w_{i,t}$ are market-capitalization weights renormalized over the 20 names and $\sqrt{\mathrm{IC}_t}$ is the size of the long leg.
 
-\paragraph{Conversion to correlation points.} By equation~\eqref{eq:avgcorr}, a change $d\rho$ in the correlation priced into the index moves index volatility by $d\sigma_I = C\,d\rho/(2\sigma_I)$. A tranche earns, per unit of vega, the index volatility mispricing, so the correlation premium needed to cover $\kappa_t$ is
+\paragraph{Conversion to correlation points.} By~\eqref{eq:costconv},
 \begin{equation}\label{eq:hurdle}
-  c_t = \frac{\kappa_t}{100}\cdot\frac{2\,\sigma_{I,t}}{C_t},
+  c_t(f) = \frac{\kappa_t(f)}{100}\cdot\frac{2\,\sigma_{I,t}}{C_t},
   \qquad C_t = \Bigl(\sum_i w_{i,t}\sigma_{i,t}\Bigr)^2 - \sum_i w_{i,t}^2\sigma_{i,t}^2 ,
 \end{equation}
-with $\sigma_{I,t}$ the 91-day SPX implied volatility and $\sigma_{i,t}$ the members' implied volatilities on date $t$. The hurdle averages 3.3 correlation points (range 0.8--8.2). It falls over time with spreads, and it is known on the trade date, so it introduces no look-ahead.
+with $\sigma_{I,t}$ the 91-day SPX implied volatility and $\sigma_{i,t}$ the members' implied volatilities on date $t$. At mid the hurdle contains only the hedging cost and averages 0.7 correlation points; for the investor it averages 3.3 (range 0.8--8.2) and falls over time with spreads. It is known on the trade date, so it introduces no look-ahead.
 
 \subsection{Step 4: sizing}
 
@@ -445,7 +573,7 @@ The size of the new tranche, as a fraction of a full tranche, is
 \begin{equation}\label{eq:size}
   s_t = \min\left( \frac{\max(R_t - c_t,\, 0)}{\mathrm{RMSE}_t},\; 1 \right).
 \end{equation}
-The strategy does not trade when richness is below the hurdle. It scales up as the excess grows and reaches full size when the excess equals one forecast error, so a richness reading that could be just noise gets a small position. In the sample the strategy trades in 79\% of months, with an average size of 0.61 when it trades, and at full size in 23\% of months. A binary version ($s_t = 1$ whenever $R_t > c_t$) is reported for comparison.
+The strategy does not trade when richness is below the hurdle. It scales up as the excess grows and reaches full size when the excess equals one forecast error, so a richness reading that could be just noise gets a small position. If the forecast error were normal with standard deviation $\mathrm{RMSE}_t$, $s_t = 1$ would correspond to an 84\% probability that the premium exceeds the cost. At mid the strategy trades in 88\% of months; for the investor in 79\%, with an average size of 0.61 when it trades. A binary version ($s_t = 1$ whenever $R_t > c_t$) is reported for comparison.
 
 \subsection{Step 5: positions and P\&L}
 
@@ -454,45 +582,47 @@ With a total vega budget $V$, each month's tranche is one-third of it, scaled by
   \text{SPX straddle: } -\,\frac{s_t V}{3}\ \text{of vega}, \qquad
   \text{straddle on name } i\text{: } +\,\frac{s_t V}{3}\,\sqrt{\mathrm{IC}_t}\;\tilde w_{i,t}\ \text{of vega}.
 \end{equation}
-Each straddle is bought at the ask or sold at the bid, marked at mid, delta-hedged daily and settled at expiry. The daily P\&L of a long straddle, per unit of its vega at entry $\nu_0$, is
-\begin{equation}\label{eq:daily}
-  \pi_{d} = \frac{1}{\nu_0}\Bigl[\bigl(m_d - m_{d-1}\bigr) - \Delta_{d-1} S_{d-1}\bigl(R_d - r\,\delta t\bigr) - r\, m_{d-1}\,\delta t - \text{hedge cost}_d\Bigr],
-\end{equation}
-where $m_d$ is the mid price (the intrinsic value on the expiry date), $\Delta_d$ the straddle delta, $S_d$ the underlying price, $R_d$ its total return, $r$ the 91-day zero rate and $\delta t = 1/252$. The hedge cost is 1\,bp (stocks) or 0.5\,bp (index) of the change in hedge notional. The entry half-spread $h_{x,t}$ is charged on day 0. The tranche P\&L is $\sum_i \sqrt{\mathrm{IC}_t}\,\tilde w_{i,t}\,\pi^{(i)} - \pi^{(\mathrm{SPX})}$, and the strategy's P\&L is the sum over the tranches alive each day, in vol points per unit of vega budget.
+Each straddle is traded at the execution price of Section~\ref{sec:data}, marked at mid, delta-hedged daily and settled at expiry; its daily P\&L is~\eqref{eq:daily}. The strategy's P\&L is the sum over the tranches alive each day, in vol points per unit of vega budget (equation~\eqref{eq:ladder} in Appendix~\ref{app:stats}).
 
 \subsection{How we evaluate it}
 
-The natural benchmark is the same trade opened at full size every month. Because the strategy uses less vega, comparing raw P\&L or drawdowns would reward it simply for taking less risk. We therefore rescale the benchmark to the strategy's average vega and compare Sharpe ratios with a one-sided block-bootstrap test (three-month blocks, 10{,}000 draws) and drawdowns with the ratio of maximum drawdowns. We also report the vega-neutral version, deflated Sharpe ratios for the 20 strategies evaluated in this project, and the robustness of the result to the sample split.
+The natural benchmark is the same trade opened at full size every month. Because the strategy uses less vega, comparing raw P\&L or drawdowns would reward it simply for taking less risk. We therefore rescale the benchmark to the strategy's average vega and compare Sharpe ratios with a one-sided paired block-bootstrap test (three-month blocks, 10{,}000 draws) and drawdowns with the ratio of maximum drawdowns (below one means the strategy has the smaller drawdown per unit of vega). We also report the vega-neutral version, deflated Sharpe ratios for the 20 strategies evaluated in this project, and the robustness of the result to the sample split.
 
 \subsection{Results}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/fig_richness_signal.png}
-  \caption{Richness $R_t$ (implied correlation minus forecast realized correlation) and the cost hurdle $c_t$, in correlation points (correlation-weighted trade). Shaded: months in which the strategy trades.}
+  \caption{Richness $R_t$ (implied correlation minus forecast realized correlation) and the investor's cost hurdle $c_t(1)$, in correlation points (correlation-weighted trade). Shaded: months in which the investor's strategy trades. At mid the hurdle is below one point and the strategy trades in 88\% of months.}
   \label{fig:richsig}
 \end{figure}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/fig_proposed.png}
-  \caption{The proposed strategy. Top: cumulative net P\&L, against the same trade at full size every month. Bottom: size $s_t$ of each new tranche (equation~\eqref{eq:size}).}
+  \caption{The proposed strategy for the investor. Top: cumulative P\&L after the full spread, against the same trade at full size every month. Bottom: size $s_t$ of each new tranche (equation~\eqref{eq:size}).}
   \label{fig:proposed}
 \end{figure}
 
 \begin{table}[t]
   \centering
   \small
-  \caption{The proposed strategy against alternatives, April 2000--August 2025. Monthly ladder, net P\&L in vol points per unit of vega budget. ``Vega'' is the average share of the budget in use; ``per unit vega'' divides the mean by it. Crash losses are cumulative over the Lehman (Sep--Nov 2008) and Covid (Feb--Apr 2020) windows.}
+  \caption{The proposed strategy against alternatives, April 2000--August 2025. Monthly ladder P\&L in vol points per unit of vega budget. ``Vega'' is the average share of the budget in use; ``per unit vega'' divides the mean by it. Crash results are cumulative over the Lehman (September--November 2008) and Covid (mid-February to mid-April 2020) windows.}
   \label{tab:proposed}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrcrrrr}
     \toprule
     Strategy & Vega & Mean & Per unit vega & Sharpe [95\% CI] & Max DD & Worst month & Lehman & Covid \\
     \midrule
-    Proposed (richness-sized, CW, top-20)      & 0.57 & 0.045 & 0.079 & 0.23 [$-$0.13, 0.59] & 7.1 & $-$3.1 & $+$0.4 & $-$2.3 \\
+    \multicolumn{9}{l}{\textit{Panel A: mid}} \\
+    Proposed (richness-sized, CW, top-20)      & 0.76 & 0.183 & 0.243 & 0.75 [0.40, 1.11] & 6.3 & $-$3.1 & $+$0.4 & $-$1.7 \\
+    Same trade every month, full size          & 1.17 & 0.280 & 0.240 & 0.82 [0.45, 1.20] & 7.8 & $-$3.4 & $+$0.1 & $-$2.3 \\
+    Short SPX straddle alone, every month      & 1.17 & 0.540 & 0.463 & 0.79 [0.28, 1.51] & 27.8 & $-$18.7 & $-$23.9 & $-$23.4 \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel B: investor}} \\
+    Proposed (richness-sized, CW, top-20)      & 0.57 & 0.045 & 0.079 & 0.23 [$-$0.13, 0.60] & 7.1 & $-$3.1 & $+$0.4 & $-$2.3 \\
     Same trade every month, full size          & 1.17 & 0.087 & 0.074 & 0.26 [$-$0.12, 0.63] & 15.6 & $-$3.5 & $-$1.6 & $-$3.0 \\
-    Short SPX straddle alone, every month      & 1.17 & 0.430 & 0.369 & 0.63 [0.14, 1.32] & 28.5 & $-$18.8 & $-$25.1 & $-$23.5 \\
+    Short SPX straddle alone, every month      & 1.17 & 0.430 & 0.369 & 0.63 [0.15, 1.32] & 28.5 & $-$18.8 & $-$25.1 & $-$23.5 \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -500,17 +630,25 @@ The natural benchmark is the same trade opened at full size every month. Because
 \begin{table}[t]
   \centering
   \small
-  \caption{Richness strategies against trading every month (walk-forward, April 2000--August 2025). $\Delta$SR and $p$: Sharpe difference against trading every month rescaled to the same average vega, one-sided block-bootstrap $p$-value. DD ratio: maximum drawdown relative to that benchmark.}
+  \caption{Richness strategies against trading every month (walk-forward, April 2000--August 2025), at mid and for the investor, with the hurdle recomputed for each. $\Delta$SR and $p$: Sharpe difference against trading every month rescaled to the same average vega, one-sided block-bootstrap $p$-value. DD ratio: maximum drawdown relative to that benchmark.}
   \label{tab:rich}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{llrrcrrrr}
     \toprule
     Sizing & Strategy & Vega & Mean & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & DD ratio \\
     \midrule
+    \multicolumn{9}{l}{\textit{Panel A: mid}} \\
+    Vega-neutral & Every month             & 1.17 & 0.209 & 0.43 [0.05, 0.78] & 17.3 & & & \\
+                 & Richness, continuous    & 0.74 & 0.103 & 0.32 [$-$0.08, 0.67] & 14.6 & $-$0.12 & 0.86 & 1.34 \\
+                 & Richness, binary        & 1.02 & 0.127 & 0.30 [$-$0.09, 0.66] & 17.3 & $-$0.13 & 0.92 & 1.15 \\
+    Correlation-weighted & Every month     & 1.17 & 0.280 & 0.82 [0.45, 1.20] & 7.8 & & & \\
+                 & Richness, continuous (proposed) & 0.76 & 0.183 & 0.75 [0.40, 1.11] & 6.3 & $-$0.07 & 0.75 & 1.25 \\
+                 & Richness, binary        & 1.03 & 0.215 & 0.68 [0.33, 1.05] & 7.8 & $-$0.14 & 0.94 & 1.13 \\
+    \midrule
+    \multicolumn{9}{l}{\textit{Panel B: investor}} \\
     Vega-neutral & Every month             & 1.17 & $-$0.035 & $-$0.07 [$-$0.51, 0.31] & 48.9 & & & \\
                  & Richness, continuous    & 0.51 & $-$0.027 & $-$0.12 [$-$0.52, 0.26] & 19.1 & $-$0.04 & 0.64 & 0.90 \\
                  & Richness, binary        & 0.84 & $-$0.030 & $-$0.08 [$-$0.52, 0.31] & 27.4 & $-$0.01 & 0.56 & 0.78 \\
-    \midrule
     Correlation-weighted & Every month     & 1.17 & 0.087 & 0.26 [$-$0.12, 0.63] & 15.6 & & & \\
                  & Richness, continuous (proposed) & 0.57 & 0.045 & 0.23 [$-$0.13, 0.60] & 7.1 & $-$0.02 & 0.59 & 0.94 \\
                  & Richness, binary        & 0.93 & 0.054 & 0.18 [$-$0.17, 0.53] & 10.9 & $-$0.07 & 0.78 & 0.88 \\
@@ -526,54 +664,137 @@ The natural benchmark is the same trade opened at full size every month. Because
   \begin{minipage}{0.53\textwidth}
     \includegraphics[width=\textwidth]{figures/fig_richness_cumulative.png}
   \end{minipage}
-  \caption{Left: average P\&L per tranche (vega-neutral, held to expiry) by quintile of richness at entry. Right: cumulative net P\&L of all richness variants and of trading every month (2000--2025; the dotted line marks 2011).}
+  \caption{Left: average P\&L per tranche after the full spread (vega-neutral, held to expiry) by quintile of richness at entry. Right: cumulative P\&L of all richness variants and of trading every month for the investor (2000--2025; the dotted line marks 2011).}
   \label{fig:richres}
 \end{figure}
 
-\paragraph{What the strategy delivers.} Table~\ref{tab:proposed} and Figure~\ref{fig:proposed} summarize it.
+\paragraph{At mid.} Table~\ref{tab:proposed} (Panel A) and Table~\ref{tab:rich} summarize the base case.
 \begin{itemize}
-  \item \textbf{It is profitable after all costs.} It earns 0.045 vol points per month per unit of vega budget (0.18 before costs), with a Sharpe ratio of 0.23.
-  \item \textbf{It is capital-efficient.} It uses on average 57\% of the vega budget, and its maximum drawdown (7.1) is less than half that of the same trade at full size every month (15.6) and a quarter of that of a short SPX straddle (28.5).
-  \item \textbf{It avoids some calm-market shocks.} When implied correlation is low and calm, richness is often below the hurdle and the strategy stays out. It lost almost nothing in February 2018 ($-0.3$ against $-3.4$ for trading every month) and in August 2024 (0.0 against $-2.8$), and it was positive over the Lehman window.
-  \item \textbf{The confidence intervals are wide.} The Sharpe ratio interval includes zero, as it does for every version of the dispersion trade since 2000.
+  \item \textbf{The strategy is clearly profitable}: 0.183 vol points per month per unit of vega budget, a Sharpe ratio of 0.75 (CI 0.40--1.11) and a maximum drawdown of 6.3, using on average 76\% of the vega budget.
+  \item \textbf{The signal adds nothing per unit of risk.} Per unit of vega deployed it earns 0.243, against 0.240 for trading every month. Against the benchmark rescaled to the same vega its Sharpe ratio is 0.07 lower ($p = 0.75$), and its drawdown is 25\% \emph{larger} (DD ratio 1.25): the smaller absolute drawdown (6.3 against 7.8) comes only from holding less vega. The binary rule and the vega-neutral versions are worse.
+  \item \textbf{Crash behavior is the same as trading every month} ($+0.4$ in the Lehman window, $-1.7$ in Covid).
 \end{itemize}
 
-\paragraph{What the signal adds.} Against the same trade rescaled to the same average vega, the proposed strategy has the same Sharpe ratio (difference $-0.02$, $p = 0.59$) and a drawdown ratio of 0.94 (Table~\ref{tab:rich}). Per unit of vega deployed it earns 0.079 against 0.074. The richness signal therefore decides \emph{how much} to trade, and the resulting lower exposure explains the smaller drawdown, but it does not pick better months. The same holds for the vega-neutral version, for the binary rule, in 2011--2025 alone (Sharpe 0.35 for both), and for split years 2005, 2008, 2011 and 2015: before each split the strategy does slightly worse than trading every month, after it slightly better, by small and unstable amounts. Deflated Sharpe ratios, which account for the 20 strategies evaluated in this project, are 0.31 for the proposed strategy and 0.36 for trading every month.
+\paragraph{For the investor.} Panel B and Figure~\ref{fig:proposed} show the same pattern after the full spread.
+\begin{itemize}
+  \item \textbf{It is profitable after all costs}, but barely: 0.045 vol points per month per unit of vega budget, with a Sharpe ratio of 0.23 (CI $-0.13$ to 0.60).
+  \item \textbf{It is capital-efficient.} It uses on average 57\% of the vega budget, and its maximum drawdown (7.1) is less than half that of the same trade at full size every month (15.6) and a quarter of that of a short SPX straddle (28.5). Here the DD ratio is 0.94: when the hurdle is high, staying out of cheap, calm markets saves a little.
+  \item \textbf{It avoids some calm-market shocks.} When implied correlation is low and calm, richness is often below the investor's hurdle and the strategy stays out. It lost almost nothing in February 2018 ($-0.3$ against $-3.4$ for trading every month) and in August 2024 (0.0 against $-2.8$).
+  \item \textbf{The signal still adds nothing per unit of risk}: Sharpe difference $-0.02$ ($p = 0.59$), per unit of vega 0.079 against 0.074.
+\end{itemize}
+The same holds in 2011--2025 alone and for split years 2005, 2008, 2011 and 2015: before each split the strategy does slightly worse than trading every month, after it slightly better, by small and unstable amounts. Deflated Sharpe ratios, which account for the 20 strategies evaluated in this project, are 0.31 for the investor's proposed strategy and 0.36 for trading every month.
 
-\paragraph{Why richness does not pick better tranches.} Regressing net tranche P\&L on richness at entry gives a negative, insignificant slope ($t = -1.7$, $R^2 = 0.02$). By quintile (Figure~\ref{fig:richres}), the cheapest quintile earned the most (0.69 net) and the richest lost ($-0.43$). Three reasons combine.
+\paragraph{Why richness does not pick better tranches.} Regressing tranche P\&L on richness at entry gives a negative, insignificant slope ($t = -1.7$, $R^2 = 0.02$). By quintile (Figure~\ref{fig:richres}), the cheapest quintile earned the most and the richest lost. Three reasons combine.
 \begin{enumerate}
-  \item \textbf{Tranche P\&L is dominated by realized moves.} Its standard deviation is 3--4 vol points, against an expected premium of 1--2. Single-stock jumps and the path of the index decide most tranches.
+  \item \textbf{Tranche P\&L is dominated by realized moves.} Its standard deviation is 3--4 vol points, against an expected premium of 1--2. In terms of~\eqref{eq:decomp}, the first-order member-volatility term is zero only on average; tranche by tranche the realized gamma of twenty single-stock options and the second-order terms of Appendix~\ref{app:theory} dominate.
   \item \textbf{The forecast is noisy.} An out-of-sample error of 11 correlation points is larger than the average richness (7.7).
   \item \textbf{Rich months are dangerous months.} Richness is highest after volatility spikes, which is when buying single-stock volatility is most expensive (Section~\ref{sec:risk}).
 \end{enumerate}
 The same signal does predict the payoff of a correlation swap (Section~\ref{sec:cswap}), which pays correlation without the single-stock noise.
 
 \begin{desk}
-\textbf{Investors:} use richness to size the trade and to stay out of cheap, calm markets; it halves the capital and the drawdown. Do not expect it to raise the return per unit of risk. \textbf{Market makers:} at mid the cost hurdle falls below one correlation point and the strategy trades almost every month; the conclusion is the same (Section~\ref{sec:spread}).
+\textbf{Market makers:} at mid the hurdle is below one correlation point and the strategy trades almost every month; it earns no more per unit of risk than trading every month, so there is no reason to time the book. \textbf{Investors:} use richness to size the trade and to stay out of cheap, calm markets; it halves the capital and the drawdown. Do not expect it to raise the return per unit of risk.
 \end{desk}
 
-\section{Investors versus market makers: who pays the spread?}\label{sec:spread}
+\section{Simple level rules: trading only when implied correlation is high}\label{sec:levels}
 
-\textbf{Short answer:} who captures the premium depends on who pays the spread. Executed at mid, as a market-making desk can approximately do, every version of the dispersion trade is clearly profitable, including the correlation-weighted one with a Sharpe ratio above 1. An investor who buys at the ask and sells at the bid keeps less than half of that.
+\textbf{Short answer:} trading only when implied correlation is above a threshold (its historical mean, its 75th percentile, or the median or 75th percentile of historical realized correlation) does not improve the dispersion trade, at mid or for the investor. Mean-based rules pick months with higher P\&L per tranche but lose more in diversification than they gain; 75th-percentile rules pick the post-crash months in which dispersion does worst; rules based on realized correlation trade most months and end up equal to trading every month.
 
-So far we have assumed a price-taker: every option is bought at the ask and sold at the bid. A market-making desk does not always pay the spread. It earns it on client flow, internalizes offsetting trades, and can work orders inside the quote. We therefore report the base results at mid and then the effect of paying a fraction $f$ of the quoted half-spread on every option trade:
-\begin{itemize}
-  \item $f = 0$: \textbf{desk at mid}, the base case without option transaction costs;
-  \item $f = 0.25$: a desk that crosses a quarter of the spread on average;
-  \item $f = 0.5$: execution halfway between mid and the quote;
-  \item $f = 1$: \textbf{investor}, the price-taker of the previous sections.
-\end{itemize}
-Delta-hedging costs are always paid. For the proposed strategy the cost hurdle of equation~\eqref{eq:costt} is recomputed with the same $f$, so a cheaper trader also faces a lower hurdle.
+The richness strategy of Section~\ref{sec:timing} requires a forecasting model. A simpler idea, common on trading desks, uses only the level of implied correlation: sell correlation when it is ``high''. Section~\ref{sec:premium} gives a reason to expect this to work: the premium rises by half a point for each point of implied correlation. We test it directly.
+
+\paragraph{Rules.} On each entry date $t$ a full correlation-weighted tranche (or vega-neutral, as a robustness check) is opened if and only if $\mathrm{IC}_t > \theta_t$; otherwise no tranche is opened that month. We use eight thresholds $\theta_t$:
+\begin{align}
+  \text{historical IC mean:}\qquad & \theta_t = \frac{1}{t-t_0}\sum_{s=t_0}^{t-1}\mathrm{IC}_s, \label{eq:thrIC}\\
+  \text{historical IC 75th percentile:}\qquad & \theta_t = Q_{0.75}\bigl(\mathrm{IC}_{t_0},\dots,\mathrm{IC}_{t-1}\bigr), \\
+  \text{historical RC median:}\qquad & \theta_t = Q_{0.50}\bigl(\mathrm{RC}^{(63)}_{t_0},\dots,\mathrm{RC}^{(63)}_{t}\bigr), \label{eq:thrRC}\\
+  \text{historical RC 75th percentile:}\qquad & \theta_t = Q_{0.75}\bigl(\mathrm{RC}^{(63)}_{t_0},\dots,\mathrm{RC}^{(63)}_{t}\bigr),
+\end{align}
+where $t_0$ is January 1996, $Q_p$ is the empirical $p$-quantile and $\mathrm{RC}^{(63)}_s$ the average correlation realized over the 63 trading days up to $s$, which is known at $s$. These four use only data available at $t$ (at least 36 monthly observations), so they are tradable. The other four use the same statistics computed on the full 1996--2025 sample (IC mean 0.399, IC 75th percentile 0.474, RC median 0.299, RC 75th percentile 0.393). They use future information and are reported only as an in-sample benchmark: if even they do not help, the idea does not work. The IC-based rules ask whether implied correlation is high relative to its own history; the RC-based rules ask whether it is high relative to what correlation has actually been, which is closer to the definition of the premium.
+
+\paragraph{Evaluation.} The common window is April 1999 (the first month with 36 past observations) to August 2025. For each rule we report the share of months traded, the mean P\&L per tranche of the months traded and of the months skipped, the ladder Sharpe ratio with its CI, the Sharpe difference against trading every month rescaled to the same average vega, the drawdown ratio, and the P\&L in the Lehman and Covid windows. Results are at mid first and then for the investor.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{Net P\&L per tranche (vol points per unit vega, 95\% CI) as a function of the fraction $f$ of the quoted half-spread paid on option trades, 1996--2025. Sharpe ratios and maximum drawdowns are for the monthly ladder.}
+  \caption{Level rules for the correlation-weighted trade, April 1999--August 2025. A full tranche is opened only when $\mathrm{IC}_t$ exceeds the threshold. ``Historical'' thresholds use data up to $t$ only; ``full-sample'' thresholds use 1996--2025 data (look-ahead, in-sample benchmark). Per-tranche means in vol points per unit vega (95\% CI); Sharpe ratios, drawdowns and crash results for the monthly ladder per unit of vega budget. $\Delta$SR, $p$ and DD ratio as in Table~\ref{tab:rich}.}
+  \label{tab:levels}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrcrcrrrrr}
+    \toprule
+    Rule & Traded & Mean if traded [95\% CI] & Mean if not & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & Lehman & Covid \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel A: mid}} \\
+    Every month                          & 100\% & 0.94 [0.59, 1.31] &      & 0.88 [0.53, 1.27] & 7.8 &        &      &    0.1 & $-$2.3 \\
+    IC $>$ historical IC mean            &  45\% & 1.18 [0.70, 1.64] & 0.76 & 0.81 [0.46, 1.17] & 5.8 & $-$0.07 & 0.67 &    2.0 & $-$1.1 \\
+    IC $>$ historical IC 75th pct        &  22\% & 0.64 [0.04, 1.25] & 1.03 & 0.32 [$-$0.05, 0.68] & 4.9 & $-$0.57 & 1.00 & $-$1.0 & $-$1.1 \\
+    IC $>$ historical RC median          &  83\% & 1.02 [0.65, 1.39] & 0.55 & 0.90 [0.56, 1.24] & 6.4 & 0.01 & 0.44 &    0.1 & $-$2.3 \\
+    IC $>$ historical RC 75th pct        &  61\% & 1.10 [0.70, 1.51] & 0.70 & 0.83 [0.49, 1.18] & 5.8 & $-$0.06 & 0.68 &    0.1 & $-$2.1 \\
+    \textit{IC $>$ full-sample IC mean}       &  48\% & 1.14 [0.69, 1.58] & 0.77 & 0.81 [0.45, 1.18] & 5.8 & $-$0.07 & 0.68 &    0.2 & $-$2.1 \\
+    \textit{IC $>$ full-sample IC 75th pct}   &  24\% & 0.73 [0.14, 1.31] & 1.01 & 0.38 [0.01, 0.74] & 4.3 & $-$0.50 & 0.99 & $-$1.0 & $-$1.1 \\
+    \textit{IC $>$ full-sample RC median}     &  76\% & 1.04 [0.67, 1.40] & 0.67 & 0.88 [0.54, 1.24] & 5.8 & $-$0.01 & 0.52 &    0.1 & $-$2.3 \\
+    \textit{IC $>$ full-sample RC 75th pct}   &  49\% & 1.11 [0.67, 1.56] & 0.79 & 0.80 [0.44, 1.17] & 5.8 & $-$0.08 & 0.70 &    0.3 & $-$2.1 \\
+    \midrule
+    \multicolumn{10}{l}{\textit{Panel B: investor}} \\
+    Every month                          & 100\% & 0.35 [$-$0.01, 0.72] &      & 0.33 [$-$0.04, 0.71] & 15.6 &        &      & $-$1.6 & $-$3.0 \\
+    IC $>$ historical IC mean            &  45\% & 0.43 [$-$0.06, 0.91] & 0.28 & 0.30 [$-$0.07, 0.68] & 12.8 & $-$0.02 & 0.55 &    0.3 & $-$1.8 \\
+    IC $>$ historical IC 75th pct        &  22\% & $-$0.25 [$-$0.88, 0.40] & 0.52 & $-$0.12 [$-$0.50, 0.27] & 15.2 & $-$0.45 & 0.99 & $-$2.4 & $-$1.8 \\
+    IC $>$ historical RC median          &  83\% & 0.37 [$-$0.01, 0.75] & 0.24 & 0.32 [$-$0.02, 0.68] & 13.7 & 0.00 & 0.51 & $-$1.6 & $-$3.0 \\
+    IC $>$ historical RC 75th pct        &  61\% & 0.37 [$-$0.04, 0.78] & 0.31 & 0.28 [$-$0.06, 0.64] & 12.8 & $-$0.05 & 0.65 & $-$1.6 & $-$2.8 \\
+    \textit{IC $>$ full-sample IC mean}       &  48\% & 0.42 [$-$0.05, 0.88] & 0.28 & 0.30 [$-$0.07, 0.68] & 12.7 & $-$0.02 & 0.56 & $-$1.2 & $-$2.8 \\
+    \textit{IC $>$ full-sample IC 75th pct}   &  24\% & $-$0.11 [$-$0.76, 0.52] & 0.49 & $-$0.06 [$-$0.44, 0.34] & 13.9 & $-$0.38 & 0.97 & $-$2.4 & $-$1.8 \\
+    \textit{IC $>$ full-sample RC median}     &  76\% & 0.39 [0.01, 0.77] & 0.21 & 0.33 [$-$0.01, 0.69] & 12.8 & 0.01 & 0.47 & $-$1.6 & $-$3.0 \\
+    \textit{IC $>$ full-sample RC 75th pct}   &  49\% & 0.40 [$-$0.06, 0.87] & 0.29 & 0.29 [$-$0.08, 0.67] & 12.6 & $-$0.03 & 0.58 & $-$1.1 & $-$2.8 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_ic_threshold.png}
+  \caption{Left: three-month implied correlation and the historical thresholds, computed with data up to each date. Right: cumulative ladder P\&L at mid of the correlation-weighted trade opened every month and only when implied correlation exceeds each historical threshold.}
+  \label{fig:levels}
+\end{figure}
+
+\paragraph{At mid.} Table~\ref{tab:levels} (Panel A) and Figure~\ref{fig:levels} give four results.
+\begin{itemize}
+  \item \textbf{Above the mean, tranches earn more, but the Sharpe ratio does not rise.} When implied correlation is above its historical mean (45\% of months), a tranche earns 1.18 vol points at mid against 0.76 in the months skipped, in line with the premium rising with implied correlation. But the strategy holds half the vega, and the months it trades are clustered, because implied correlation is persistent: the ladder concentrates its risk in fewer, correlated bets. Its Sharpe ratio is 0.81 against 0.88 for trading every month ($\Delta$SR $= -0.07$, $p = 0.67$), and its drawdown per unit of vega is larger (DD ratio 1.66).
+  \item \textbf{Above the 75th percentile, tranches earn less.} The top quarter of implied correlation readings come right after volatility spikes (2002, 2008--2009, 2011, 2020), exactly when buying single-stock volatility is most expensive (Section~\ref{sec:risk}). Tranches opened then earn 0.64 against 1.03 in the other months, and the Sharpe ratio falls to 0.32 ($p = 1.00$ for the hypothesis that the rule is better).
+  \item \textbf{Rules based on realized correlation are nearly ``always on''.} Implied correlation is above the historical median of realized correlation in 83\% of months, because the premium is positive most of the time. The rule skips only the months with the lowest implied correlation (for example 2017--2018 and 2024), in which tranches earned 0.55. It matches trading every month (Sharpe 0.90 against 0.88, $p = 0.44$). The 75th-percentile version trades 61\% of months and is slightly worse (0.83).
+  \item \textbf{Look-ahead does not rescue the idea.} Full-sample thresholds, which know the 1996--2025 distribution in advance, give the same conclusions (Sharpe 0.81, 0.38, 0.88 and 0.80).
+\end{itemize}
+
+\paragraph{For the investor.} Panel B repeats the pattern after the full spread. The mean rules earn 0.42--0.43 per traded tranche against 0.28 in the months skipped, but the Sharpe ratio is 0.30 against 0.33 for trading every month. The 75th-percentile rules lose money ($-0.25$ per tranche for the historical version). The rules based on realized correlation match trading every month (0.32 against 0.33). No rule beats the benchmark; the drawdowns are smaller in absolute terms only because less vega is used.
+
+\paragraph{Vega-neutral version.} For the vega-neutral book every rule is worse than trading every month, at mid (Sharpe 0.54 every month; 0.31--0.44 for the mean and RC rules, negative for the 75th-percentile rules) and for the investor. The vega-neutral book earns much of its P\&L as a long-volatility position in the large crashes, which were entered when implied correlation was not unusually high, so skipping average months removes the hedge that pays (14.1 vol points in the Lehman window at mid for trading every month, 3.5 for the full-sample mean rule).
+
+\paragraph{Why the level of implied correlation fails for dispersion.} The level of implied correlation does carry information about the premium (Section~\ref{sec:premium}), and the per-tranche means of the mean rule confirm it. But the P\&L of a dispersion tranche is the premium term of~\eqref{eq:decomp} plus the realized gamma of twenty single-stock options, which is several times larger and is worst precisely when implied correlation is highest. A threshold on the level of implied correlation trades the first effect against the second and, in addition, halves the number of independent bets. Section~\ref{sec:cswap} shows that the same rules work for an instrument that pays correlation without the single-stock leg.
+
+\begin{desk}
+\textbf{Both:} ``sell correlation when it is high'' does not improve dispersion. Above its historical mean a tranche earns more, but trading only then concentrates risk and lowers the Sharpe ratio; above its 75th percentile it earns less, because the highest readings come right after crashes. Rules relative to realized correlation are almost always on. Trade every month.
+\end{desk}
+
+\section{Investors versus market makers: how much of the spread is paid?}\label{sec:spread}
+
+\textbf{Short answer:} the previous sections compare the two ends of the execution range. Here we fill in the middle: every quarter of the spread paid costs about 0.17--0.21 vol points per tranche on the trades held to expiry and about 0.4 on the trade that exits early. The correlation premium is earned mainly by whoever trades close to mid.
+
+A market-making desk does not always pay the spread. It earns it on client flow, internalizes offsetting trades, and can work orders inside the quote. An investor buys at the ask and sells at the bid. We therefore report the effect of paying a fraction $f$ of the quoted half-spread on every option trade (Section~\ref{sec:data}):
+\begin{itemize}
+  \item $f = 0$: \textbf{desk at mid}, the base case without option transaction costs;
+  \item $f = 0.25$: a desk that crosses a quarter of the spread on average;
+  \item $f = 0.5$: execution halfway between mid and the quote;
+  \item $f = 1$: \textbf{investor}, the price-taker.
+\end{itemize}
+Delta-hedging costs are always paid. For the proposed strategy the cost hurdle~\eqref{eq:costt} is recomputed with the same $f$, so a cheaper trader also faces a lower hurdle.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{P\&L per tranche (vol points per unit vega, 95\% CI) as a function of the fraction $f$ of the quoted half-spread paid on option trades, 1996--2025. Sharpe ratios and maximum drawdowns are for the monthly ladder.}
   \label{tab:spread}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{llcrrr}
     \toprule
-    Strategy & Execution & Net per tranche [95\% CI] & 2011--2025 & Sharpe & Max DD \\
+    Strategy & Execution & Mean per tranche [95\% CI] & 2011--2025 & Sharpe & Max DD \\
     \midrule
     Correlation-weighted, top-20, to expiry & Desk at mid ($f=0$)   & 1.24 [0.86, 1.63] & 0.68 & 1.09 & 7.8 \\
                                             & $f = 0.25$            & 1.07 [0.69, 1.46] & 0.59 & 0.95 & 8.3 \\
@@ -617,63 +838,33 @@ Delta-hedging costs are always paid. For the proposed strategy the cost hurdle o
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.7\textwidth]{figures/fig_spread_scenarios.png}
-  \caption{Net P\&L per tranche as a function of how much of the spread is paid (shaded: 95\% CI). The short SPX straddle hardly depends on execution; the dispersion trades depend on it heavily.}
+  \caption{P\&L per tranche as a function of how much of the spread is paid (shaded: 95\% CI). The short SPX straddle hardly depends on execution; the dispersion trades depend on it heavily.}
   \label{fig:spread}
 \end{figure}
 
-\paragraph{The base case: a desk at mid.} At mid the correlation premium is clearly there to be captured (Table~\ref{tab:spread}).
+\paragraph{How the spread erodes the premium.} Table~\ref{tab:spread} and Figure~\ref{fig:spread} show an almost linear erosion.
 \begin{itemize}
-  \item The correlation-weighted trade earns 1.24 vol points per tranche (CI 0.86--1.63), with a Sharpe ratio of 1.09 and a maximum drawdown of 7.8. In 2011--2025 it still earns 0.68.
-  \item Even the vega-neutral trade and the version that exits ten days early earn more than one vol point per tranche: at mid, paying the spread twice costs nothing.
-  \item The proposed strategy has a Sharpe ratio of 0.75 (CI 0.40--1.11) with a maximum drawdown of 6.3, using three-quarters of the vega budget (Table~\ref{tab:spreadprop}).
-\end{itemize}
-
-\paragraph{How the spread erodes it.} Every quarter of the spread paid costs about 0.17--0.21 vol points per tranche on the hold-to-expiry trades, and about 0.4 on the early-exit trade, which pays it twice.
-\begin{itemize}
-  \item An investor paying the full spread keeps 46\% of the correlation-weighted trade's P\&L and 26\% of the vega-neutral trade's.
-  \item The early-exit trade breaks even when about two-thirds of the spread is paid.
+  \item The correlation-weighted trade loses 0.17 vol points per tranche for each quarter of the spread paid; the vega-neutral trade, which buys more single-stock options, 0.21; the early-exit trade, which pays the spread twice, about 0.4.
+  \item An investor paying the full spread keeps 46\% of the correlation-weighted trade's P\&L and 26\% of the vega-neutral trade's. The early-exit trade breaks even when about two-thirds of the spread is paid.
   \item The short SPX straddle barely changes (1.80 at mid, 1.45 for the investor) because index options are cheap to trade. The index volatility premium is accessible to everyone; the \emph{correlation} premium, which requires trading twenty single-stock option books, is accessible mainly to whoever trades close to mid.
 \end{itemize}
-This is consistent with the demand-based view of Section~\ref{sec:nutshell}: the premium is, at least in part, the compensation earned by liquidity providers in single-stock and index options.
+This is consistent with the demand-based view of Section~\ref{sec:nutshell}: the premium is, at least in part, the compensation earned by liquidity providers in single-stock and index options. It is also consistent with the factor regressions of Table~\ref{tab:factors}, in which the alpha over a short SPX straddle is significant only at mid.
 
-\paragraph{The timing signal under cheaper execution.} With lower costs the hurdle falls (from 3.3 to 0.7 correlation points) and the proposed strategy trades more often. In every scenario its Sharpe ratio stays slightly below that of trading every month at full size (0.75 against 0.82 at mid), while its drawdown stays smaller (6.3 against 7.8). The conclusion of Section~\ref{sec:timing} does not depend on execution: the signal is a sizing and risk tool, not a source of extra return.
+\paragraph{The timing signal under cheaper execution.} With lower costs the hurdle falls (from 3.3 to 0.7 correlation points) and the proposed strategy trades more often (Table~\ref{tab:spreadprop}). In every scenario its Sharpe ratio stays slightly below that of trading every month at full size (0.75 against 0.82 at mid), while its absolute drawdown stays smaller (6.3 against 7.8). The conclusion of Sections~\ref{sec:timing} and~\ref{sec:levels} does not depend on execution: signals are a sizing and risk tool, not a source of extra return.
 
 \begin{desk}
-\textbf{Market makers:} correlation-weighted dispersion held to expiry is a genuinely attractive book at mid: about 1.2 vol points per quarterly tranche, a Sharpe ratio around 1, crash losses of a few vol points. \textbf{Investors:} paying the full spread, the same trade earns less than half of that. If you cannot trade single-stock options near mid, the index volatility premium (short SPX straddles) is far cheaper to access, at the cost of its crash risk.
+\textbf{Market makers:} correlation-weighted dispersion held to expiry is a genuinely attractive book at mid, and remains so as long as less than about half of the spread is paid (Sharpe 0.8 at $f = 0.5$). \textbf{Investors:} paying the full spread, the same trade earns less than half of that. If you cannot trade single-stock options near mid, the index volatility premium (short SPX straddles) is far cheaper to access, at the cost of its crash risk.
 \end{desk}
-
-\section{Can machine learning do better?}\label{sec:ml}
-
-We also tried to forecast the net P\&L of each tranche directly from eight signals available at entry: richness, the level and slope (one versus three months) of implied correlation, VIX, the index volatility premium (implied minus realized), the index skew premium (model-free variance-swap strike minus at-the-money volatility), the dispersion of member implied volatilities, and the entry cost. Two models are used: a ridge regression and gradient-boosted trees. Both are re-estimated every January on the tranches already closed, and the tranche is sized in proportion to the predicted P\&L when it is positive.
-
-\begin{table}[t]
-  \centering
-  \small
-  \caption{Walk-forward machine-learning timing of the correlation-weighted trade, 2003--2025. Monthly ladder P\&L per unit of vega budget; comparisons as in Table~\ref{tab:rich}.}
-  \label{tab:ml}
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrrcrrrr}
-    \toprule
-    Strategy & Vega & Mean & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & Corr(forecast, outcome) \\
-    \midrule
-    Every month               & 1.16 & 0.052 & 0.16 [$-$0.22, 0.56] & 15.6 & & & \\
-    Ridge regression          & 0.77 & 0.001 & 0.01 [$-$0.37, 0.42] & 11.8 & $-$0.15 & 0.93 & $-$0.21 \\
-    Gradient-boosted trees    & 0.27 & $-$0.001 & $-$0.01 [$-$0.41, 0.42] & 5.6 & $-$0.17 & 0.84 & $-$0.03 \\
-    \bottomrule
-  \end{tabular}}
-\end{table}
-
-The result is negative (Table~\ref{tab:ml}). Out of sample the forecasts are uncorrelated or negatively correlated with realized P\&L, and both timed strategies earn about nothing, against a positive return for trading every month. An earlier, pre-registered version of the same idea (Appendix~\ref{app:prereg}) told the same story: gradient-boosted trees fitted the 1996--2010 data almost perfectly (in-sample Sharpe ratio 1.23) and lost money in 2011--2025. With about 25 years of monthly, overlapping tranches there is too little data, and too much noise, for flexible models to find a stable signal.
 
 \section{Selling correlation directly: correlation swaps}\label{sec:cswap}
 
-\textbf{Short answer:} a short correlation swap would have earned the premium without the single-stock noise of a dispersion trade, but it loses in about one quarter in five, with losses of up to 35 correlation points in the shocks that follow calm markets. It pays only if the dealer's margin is small, and in that case selling only when implied correlation is rich relative to our forecast clearly helps.
+\textbf{Short answer:} a short correlation swap would have earned the premium without the single-stock noise of a dispersion trade, but it loses in about one quarter in five, with losses of up to 35 correlation points in the shocks that follow calm markets. It pays only if the dealer's margin is small. Unlike for the dispersion trade, timing works here: selling only when implied correlation is high relative to its own history, or rich relative to our forecast, clearly improves the payoff.
 
 \paragraph{The instrument.} A correlation swap pays, at maturity, the notional times the difference between the realized average correlation of a basket and a fixed strike. The seller receives
 \begin{equation}\label{eq:cswap}
   \text{Payoff} = N \times \bigl(K - \text{RC}\bigr), \qquad K = \text{IC} - h ,
 \end{equation}
-where $h$ is the margin the dealer keeps below the correlation implied by option prices. Since no historical quotes are available to us, we simulate a three-month swap on the S\&P~500 entered on the first trading day of each month, with $K$ equal to our ATM implied correlation minus $h \in \{0, 2, 4, 6\}$ correlation points, and RC the average correlation realized over the next 63 trading days (equation~\eqref{eq:avgcorr} with realized volatilities). To compare with the rest of the paper, one correlation point is worth about 0.21 vol points on the index (Section~\ref{sec:nutshell}): a margin of 5 correlation points costs roughly what the spreads cost in the listed dispersion trade (about one vol point).
+where $h$ is the margin the dealer keeps below the correlation implied by option prices. The margin plays for the swap the role that the spread plays for the dispersion trade: a dealer who sells the swap to a client and hedges it with a dispersion book at mid earns $h$ plus the mid P\&L of that book; the client pays $h$. Since no historical quotes are available to us, we simulate a three-month swap on the S\&P~500 entered on the first trading day of each month, with $K$ equal to our ATM implied correlation minus $h \in \{0, 2, 4, 6\}$ correlation points, and RC the average correlation realized over the next 63 trading days (equation~\eqref{eq:avgcorr} with realized volatilities). By~\eqref{eq:dsdrho}, one correlation point is worth about 0.21 vol points on the index: a margin of 5 correlation points costs roughly what the full spread costs in the listed dispersion trade (about one vol point). Appendix~\ref{app:theory} discusses how the fair strike relates to IC.
 
 \begin{table}[t]
   \centering
@@ -693,6 +884,28 @@ where $h$ is the margin the dealer keeps below the correlation implied by option
     Full sample & 352 &  8.5 [6.6, 10.3] & 20\% & 22.7 & $-$35.5 & 1.38 & 0.73 \\
     \bottomrule
   \end{tabular}}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Selling every month versus selling only when implied correlation is high, $h = 0$, April 1999--May 2025. Thresholds as in Section~\ref{sec:levels}; ``historical'' thresholds use data up to the entry date only, full-sample thresholds (italics) are an in-sample benchmark. Payoff per swap sold, correlation points per unit notional. The rules do not depend on $h$: with a margin $h$, every mean is $h$ lower.}
+  \label{tab:cswapC}
+  \begin{tabular}{lrcrr}
+    \toprule
+    Rule & Share of months & Mean [95\% CI] & Loss share & Worst \\
+    \midrule
+    Every month                          & 100\% &  7.2 [5.3, 9.0]   & 21\% & $-$35.5 \\
+    IC $>$ historical IC mean            &  45\% & 11.0 [8.5, 13.5]  & 16\% & $-$26.4 \\
+    IC $>$ historical IC 75th pct        &  22\% & 13.1 [9.9, 16.3]  & 10\% & $-$17.3 \\
+    IC $>$ historical RC median          &  83\% &  8.6 [6.7, 10.4]  & 18\% & $-$35.5 \\
+    IC $>$ historical RC 75th pct        &  61\% &  9.9 [7.8, 12.0]  & 16\% & $-$26.4 \\
+    \textit{IC $>$ full-sample IC mean}       &  48\% & 11.3 [9.0, 13.5]  & 13\% & $-$26.4 \\
+    \textit{IC $>$ full-sample IC 75th pct}   &  24\% & 12.9 [9.5, 16.2]  & 11\% & $-$21.7 \\
+    \textit{IC $>$ full-sample RC median}     &  76\% &  9.1 [7.1, 11.0]  & 17\% & $-$35.5 \\
+    \textit{IC $>$ full-sample RC 75th pct}   &  49\% & 11.1 [8.8, 13.3]  & 14\% & $-$26.4 \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \begin{table}[t]
@@ -726,13 +939,14 @@ where $h$ is the margin the dealer keeps below the correlation implied by option
 
 \paragraph{How much it earns, and how it loses.} Table~\ref{tab:cswapA} gives the break-even margin, the largest $h$ at which selling correlation every month would still have paid: 8.5 correlation points over the full sample, but only 4.8 since 2020. The payoff is stable most of the time and the Sharpe ratio before margins is high (1.4), but the losses are severe when they come. One swap in five loses; the worst 5\% lose 23 correlation points on average and the worst 35. The worst entries all came in \emph{calm} markets just before a shock: January 2020 (implied 0.32, realized 0.68), January 2018 (0.19 against 0.52, VIX below 10), February 2025, July 2011. A correlation swap is the purest form of the short-correlation bet. Unlike a dispersion trade, it has no long single-stock leg to cushion the crash.
 
-\paragraph{When it pays.} Three conditions emerge from Tables~\ref{tab:cswapA}--\ref{tab:cswapB} and Figure~\ref{fig:cswap}.
+\paragraph{When it pays.} Four conditions emerge from Tables~\ref{tab:cswapA}--\ref{tab:cswapB} and Figure~\ref{fig:cswap}.
 \begin{itemize}
   \item \textbf{The margin must be small.} At $h = 4$ the trade still earns 2.9 points per swap (CI 1.0--4.8) since 2000; at $h = 6$ it earns nothing (0.9, CI $-$1.0 to 2.8). Since 2020, the premium has been about 5 points, so any margin above that loses.
-  \item \textbf{Sell when implied correlation is high or rich, not when it is low.} By terciles of implied correlation, the average payoff is 1.9, 7.0 and 11.9 points, and the share of losing swaps falls from 31\% to 14\%. By VIX, the low-volatility tercile earns the least (3.8) and contains the worst losses.
-  \item \textbf{Richness works for swaps.} Unlike for the dispersion trade, richness at entry predicts the swap payoff (slope 0.58, $t = 4.7$). The richest quintile earned 13.5 points with a loss in only 8\% of cases and a worst loss of 17; the cheapest two quintiles earned about 3 with losses in nearly 30\% of cases. Selling only when richness exceeds the margin raises the Sharpe ratio at every margin, and at $h = 6$ turns a break-even trade into a profitable one (3.4 points, CI 1.2--5.6) while cutting the worst loss from 41 to 32 points.
+  \item \textbf{Sell when implied correlation is high, not when it is low.} The level rules of Section~\ref{sec:levels}, which fail for dispersion, work for the swap (Table~\ref{tab:cswapC}). Selling only when implied correlation exceeds its historical mean raises the average payoff from 7.2 to 11.0 points; above its historical 75th percentile, to 13.1, with losses in 10\% of cases instead of 21\% and a worst loss of 17 instead of 35. The historical thresholds, which use no future information, do as well as the full-sample ones. Thresholds based on realized correlation help less, because they are exceeded most of the time. At a 6-point margin, the historical 75th-percentile rule still earns about 7 points per swap, while selling every month earns about 1.
+  \item \textbf{Richness works too.} Richness at entry predicts the swap payoff (slope 0.58, $t = 4.7$). The richest quintile earned 13.5 points with a loss in only 8\% of cases and a worst loss of 17; the cheapest two quintiles earned about 3 with losses in nearly 30\% of cases. Selling only when richness exceeds the margin raises the Sharpe ratio at every margin, and at $h = 6$ turns a break-even trade into a profitable one (3.4 points, CI 1.2--5.6) while cutting the worst loss from 41 to 32 points.
+  \item \textbf{The worst risk is selling in calm markets.} By terciles of implied correlation, the average payoff is 1.9, 7.0 and 11.9 points, and the share of losing swaps falls from 31\% to 14\%. By VIX, the low-volatility tercile earns the least (3.8) and contains the worst losses.
 \end{itemize}
-The contrast with Section~\ref{sec:timing} is instructive. The forecast is a forecast of correlation, and a correlation swap pays correlation, so the signal matches the payoff. A dispersion tranche pays correlation \emph{plus} the realized gamma of twenty single-stock options, which is much larger and unrelated to the signal.
+The contrast with Sections~\ref{sec:timing} and~\ref{sec:levels} is instructive. Realized correlation mean-reverts to about 0.3, so a high implied correlation, or a high implied correlation relative to the forecast, predicts a high $\text{IC} - \text{RC}$; a correlation swap pays exactly $\text{IC} - \text{RC}$, so the signal matches the payoff. A dispersion tranche pays the same premium \emph{plus} the realized gamma of twenty single-stock options (equation~\eqref{eq:decomp}), which is much larger, is unrelated to the signal, and is worst precisely when implied correlation is highest.
 
 \paragraph{Why this is hard to implement.}
 \begin{itemize}
@@ -744,43 +958,114 @@ The contrast with Section~\ref{sec:timing} is instructive. The forecast is a for
 \end{itemize}
 
 \begin{desk}
-\textbf{Investors with OTC access:} a short correlation swap is the cleanest way to sell the premium but loses in one quarter out of five, worst after calm markets. Its break-even dealer margin was 8.5 correlation points over 1996--2025 but about 5 since 2020; sell only when richness exceeds the margin. \textbf{Dealers:} the margin pays for hedging the swap with a dispersion book; at mid that book earns about 1.2 vol points per quarter, which is the economic room for the margin.
+\textbf{Dealers:} the margin pays for hedging the swap with a dispersion book; at mid that book earns about 1.2 vol points per quarter, which is the economic room for the margin. \textbf{Investors with OTC access:} a short correlation swap is the cleanest way to sell the premium but loses in one quarter out of five, worst after calm markets. Its break-even dealer margin was 8.5 correlation points over 1996--2025 but about 5 since 2020; sell only when implied correlation is above its historical mean or 75th percentile, or when richness exceeds the margin.
 \end{desk}
+
+\section{Can machine learning do better?}\label{sec:ml}
+
+We also tried to forecast the P\&L of each tranche directly from the signals available at entry: richness, the level and slope (one versus three months) of implied correlation, VIX, the index volatility premium (implied minus realized), the index skew premium (model-free variance-swap strike minus at-the-money volatility), the dispersion of member implied volatilities, and, for the investor, the entry cost (at mid the entry cost is zero and the feature is dropped). Two models are used: a ridge regression and gradient-boosted trees. Both are re-estimated every January on the tranches already closed, with the target computed at the same execution as the strategy, and the tranche is sized in proportion to the predicted P\&L when it is positive.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Walk-forward machine-learning timing of the correlation-weighted trade, 2003--2025, at mid and for the investor. Monthly ladder P\&L per unit of vega budget; comparisons as in Table~\ref{tab:rich}. The last column is the out-of-sample correlation between predicted and realized tranche P\&L.}
+  \label{tab:ml}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrcrrrr}
+    \toprule
+    Strategy & Vega & Mean & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ & Corr(forecast, outcome) \\
+    \midrule
+    \multicolumn{8}{l}{\textit{Panel A: mid}} \\
+    Every month               & 1.16 & 0.233 & 0.72 [0.34, 1.14] & 7.8 & & & \\
+    Ridge regression          & 0.80 & 0.121 & 0.48 [0.08, 0.91] & 7.5 & $-$0.24 & 0.99 & $-$0.12 \\
+    Gradient-boosted trees    & 0.41 & 0.064 & 0.46 [0.06, 0.88] & 3.6 & $-$0.26 & 0.96 & $-$0.05 \\
+    \midrule
+    \multicolumn{8}{l}{\textit{Panel B: investor}} \\
+    Every month               & 1.16 & 0.052 & 0.16 [$-$0.22, 0.56] & 15.6 & & & \\
+    Ridge regression          & 0.77 & 0.001 & 0.01 [$-$0.37, 0.42] & 11.8 & $-$0.15 & 0.93 & $-$0.21 \\
+    Gradient-boosted trees    & 0.27 & $-$0.001 & $-$0.01 [$-$0.41, 0.42] & 5.6 & $-$0.17 & 0.84 & $-$0.03 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+The result is negative at both ends of the execution range (Table~\ref{tab:ml}). At mid, trading every month has a Sharpe ratio of 0.72 over 2003--2025; the ridge and tree models reach 0.48 and 0.46, with Sharpe differences of $-0.24$ and $-0.26$ against the vega-matched benchmark. Out of sample the forecasts are uncorrelated or negatively correlated with realized P\&L ($-0.12$ and $-0.05$ at mid, $-0.21$ and $-0.03$ for the investor), and the out-of-sample $R^2$ against a zero forecast is negative for both models. For the investor both timed strategies earn about nothing, against a small positive return for trading every month. An earlier, pre-registered version of the same idea (Appendix~\ref{app:prereg}) told the same story: gradient-boosted trees fitted the 1996--2010 data almost perfectly (in-sample Sharpe ratio 1.23) and lost money in 2011--2025. With about 25 years of monthly, overlapping tranches there is too little data, and too much noise, for flexible models to find a stable signal.
 
 \section{Discussion}\label{sec:discussion}
 
-\paragraph{What the evidence says.} The correlation risk premium is one of the most robust facts in option markets, and our data confirm it. The difficulty is not finding the premium but keeping it. A dispersion trade earns it on one leg and pays spreads on twenty or more, and the premium in vol points (about 1.8 per quarter) is of the same order as the costs. Two implementation choices make the difference between a losing and a modestly profitable trade: paying the spread once, and correlation-weighting the long leg.
+\paragraph{What the evidence says.} The correlation risk premium is one of the most robust facts in option markets, and our data confirm it. At mid, a dispersion book captures it well: about 1.2 vol points per quarterly tranche, with a Sharpe ratio around 1 once the long leg is correlation-weighted. The difficulty for a price-taker is not finding the premium but keeping it. A dispersion trade earns it on one leg and pays spreads on twenty or more, and the premium in vol points (about 1.8 per quarter) is of the same order as the full spread. Two implementation choices make the difference between a losing and a modestly profitable trade for the investor: paying the spread once, and correlation-weighting the long leg.
 
-\paragraph{What dispersion is for.} Once correlation-weighted, the trade mostly earns the index volatility premium, with a fraction of the crash risk of selling index options outright. That is a useful product for a desk: a way to run short index volatility with a built-in hedge against the scenario that ends most short-volatility books. Its expected return is modest, and long flat periods (2001--2010 for the vega-neutral version) are part of the profile.
+\paragraph{What dispersion is for.} Once correlation-weighted, the trade earns part of the index volatility premium with a fraction of the crash risk of selling index options outright, and, at mid, a significant additional return specific to correlation. That is a useful product for a desk: a way to run short index volatility with a built-in hedge against the scenario that ends most short-volatility books. Its expected return for a price-taker is modest, and long flat periods are part of the profile.
 
-\paragraph{Cheaper ways to hold the trade.} Since costs are the binding constraint, a desk with access to cheaper instruments would capture more of the premium. A market maker who trades at or inside the spread earns something between our gross and net figures. A correlation swap (Section~\ref{sec:cswap}) removes the single-stock noise, and its payoff is predictable from richness, but it is crash-exposed and its value depends entirely on the dealer's margin, which we cannot observe. Sector ETF options as the long leg (ten liquid contracts instead of twenty single stocks) are a further natural extension that we leave to future work.
+\paragraph{What signals are for.} Neither richness, nor the level of implied correlation, nor machine-learning forecasts improve the return per unit of risk of the dispersion trade. Signals can reduce the capital used and avoid some calm-market shocks for a price-taker with a high cost hurdle, but they do not pick better tranches. For a correlation swap, whose payoff is the premium itself, simple level rules and richness work well. The lesson is general: a signal about the premium helps only when the payoff is close to the premium.
 
-\paragraph{Limitations.} OptionMetrics end-of-day quotes are for small size and may not be executable at desk scale. Weights use total, not float-adjusted, market capitalization. Early exercise of American single-stock options and SPX opening settlement are approximated. And because the 2011--2025 period was already used for the pre-registered test, the results of Sections~\ref{sec:basic}--\ref{sec:ml} are not a clean out-of-sample test; we rely on walk-forward estimation, confidence intervals and deflated Sharpe ratios instead.
+\paragraph{Cheaper ways to hold the trade.} Since the spread is the binding constraint, a desk with access to cheaper instruments captures more of the premium. A market maker who trades at or inside the spread earns something between our mid and investor figures (Section~\ref{sec:spread}). A correlation swap removes the single-stock noise and its payoff is predictable, but it is crash-exposed and its value depends on the dealer's margin, which we cannot observe. Sector ETF options as the long leg (ten liquid contracts instead of twenty single stocks) are a further natural extension that we leave to future work.
+
+\paragraph{Limitations.} OptionMetrics end-of-day quotes are for small size and may not be executable at desk scale; a market maker obtains mid only on average and on part of its flow, so the mid results are an upper bound for what a desk earns before its own costs. Weights use total, not float-adjusted, market capitalization. Early exercise of American single-stock options and SPX opening settlement are approximated. And because the 2011--2025 period was already used for the pre-registered test, the results of Sections~\ref{sec:basic}--\ref{sec:ml} are not a clean out-of-sample test; we rely on walk-forward estimation, confidence intervals and deflated Sharpe ratios instead.
 
 \section{Conclusion}
 
-S\&P~500 index options have priced roughly 8.5 points more correlation than was realized, on average, for thirty years. For \textbf{researchers}, the premium is robust in tradable prices, but its size in vol points is of the same order as execution costs; its level predicts correlation-swap payoffs but not dispersion P\&L, and timing rules that look strong in sample fail out of sample. For \textbf{investors}, the part that survives the full spread is earned by a correlation-weighted dispersion trade on a liquid basket held to expiry: about 0.6 vol points per quarterly tranche, with crash losses an order of magnitude smaller than a short index straddle. For \textbf{market makers}, who trade close to mid, the same book earns about twice as much with a Sharpe ratio around 1. The correlation risk premium is real; who earns it is decided by who pays the spread.
+S\&P~500 index options have priced roughly 8.5 points more correlation than was realized, on average, for thirty years. For \textbf{market makers}, who trade close to mid, a correlation-weighted dispersion book on 20 names held to expiry earns about 1.2 vol points per quarterly tranche with a Sharpe ratio around 1, crash losses close to zero, and a return that is not explained by equity factors or by the index volatility premium. For \textbf{investors}, who pay the full spread, the same book keeps a bit less than half of that, about 0.6 vol points per tranche, still with crash losses an order of magnitude smaller than a short index straddle. For \textbf{researchers}, the premium is robust in tradable prices but of the same order as execution costs; its level and its richness relative to a forecast predict correlation-swap payoffs but not dispersion P\&L, and timing rules, whether simple thresholds, forecasts or machine learning, do not improve the dispersion trade. The correlation risk premium is real; who earns it is decided by who pays the spread.
 
 \bibliographystyle{apalike}
 \bibliography{references}
 
 \appendix
 
-\section{Theory}\label{app:theory}
+\section{Theory: derivations and second-order terms}\label{app:theory}
 
-\paragraph{Delta-hedged option P\&L.} A long option delta-hedged at implied volatility $\Sigma$ earns over a short interval $\tfrac12\Gamma S^2(r^2 - \Sigma^2 dt)$, gamma times the gap between realized and implied variance. For an at-the-money option, $\Gamma S^2 = \nu/(\Sigma\tau)$, with $\nu$ the vega and $\tau$ the time to expiry, so over the option's life the P\&L is approximately $\nu(\sigma^R - \Sigma)$. The approximation ignores the path dependence of gamma, which is concentrated near the strike: large moves early in the life of the option, or far from the strike, earn less than the formula says.
+\subsection{Average correlation: special cases and bounds}
 
-\paragraph{The correlation bet.} Summing over legs with vegas $v_i$ (long) and $v_I$ (short) gives equation~\eqref{eq:pnl}. If member volatilities are priced fairly, the index term is $v_I(\sigma_I^{\text{imp}} - \sigma_I^{\text{real}})$. Differentiating~\eqref{eq:avgcorr} at fixed member volatilities gives $\partial\sigma_I/\partial\rho = C/(2\sigma_I)$, so the trade earns approximately $v_I\,C/(2\sigma_I)\,(\text{IC} - \text{RC})$.
+\paragraph{Equal correlation.} If all pairwise correlations are equal to $\rho$, $\bar\rho = \rho$ for any weights. The correlation matrix $(1-\rho)I + \rho\mathbf{1}\mathbf{1}'$ has eigenvalues $1 + (N-1)\rho$ and $1-\rho$, so it is positive semidefinite if and only if $-1/(N-1) \le \rho \le 1$: with many stocks, a common correlation cannot be materially negative.
 
-\paragraph{Exposure to the volatility level.} Suppose all volatilities move by the same proportion $x$ at constant correlation. By~\eqref{eq:avgcorr} the index volatility also moves by $x$ in proportion. A long leg with total vega $V_L$ split by index weight gains $V_L\,x\sum_i w_i\sigma_i$, while the short leg loses $v_I\,x\,\sigma_I \approx v_I\,x\sqrt{\rho}\sum_i w_i\sigma_i$. The book is neutral to this move when $V_L = \sqrt{\rho}\,v_I$, which is the correlation-weighted sizing. A vega-neutral book ($V_L = v_I$) is long $(1-\sqrt{\rho})\sum_i w_i\sigma_i$ per unit of vega and of proportional move: at $\rho = 0.4$, for every 10\% proportional rise in volatilities it gains about 1 vol point.
+\paragraph{Equal weights and volatilities.} With $w_i = 1/N$ and $\sigma_i = \sigma$, $D = \sigma^2/N$, $S = \sigma$, $C = \sigma^2(N-1)/N$, and~\eqref{eq:avgcorr} gives $\sigma_I^2 = \sigma^2\bigl[1/N + \bar\rho\,(N-1)/N\bigr] \to \bar\rho\,\sigma^2$ as $N \to \infty$: the classical result that only the average covariance survives diversification.
 
-\paragraph{Costs in correlation units.} A round-trip cost of $\kappa$ vol points per unit of vega must be covered by the index mispricing, so the correlation premium needed to break even is $c = (\kappa/100)\cdot 2\sigma_I/C$. This is the hurdle used in Section~\ref{sec:timing}.
+\paragraph{Implied correlation from variances.} Using variance-swap strikes $K^{\text{var}}$ instead of ATM implied volatilities gives $\text{IC}^{\text{var}} = \bigl(K_I^{\text{var}} - \sum_i w_i^2 K_i^{\text{var}}\bigr)/\bigl[(\sum_i w_i\sqrt{K_i^{\text{var}}})^2 - \sum_i w_i^2K_i^{\text{var}}\bigr]$. Because the index skew is steeper than single-stock skews \citep{BKM2003}, $K_I^{\text{var}}$ exceeds the squared ATM index volatility by more than the members' do, so $\text{IC}^{\text{var}} > \text{IC}$ on average. We use ATM volatilities because the trades are in ATM straddles.
+
+\subsection{Expected dollar gamma of an at-the-money option}
+
+Take zero rates and dividends. The dollar gamma of a call (or put, or straddle per leg) with strike $K$ and time to expiry $\tau = T - t$ priced at volatility $\Sigma$ is $\Gamma S^2 = S\varphi(d_1)/(\Sigma\sqrt\tau)$. Using $S\varphi(d_1) = K\varphi(d_2)$ and, for a near-the-money option with small $\Sigma^2\tau$, $d_2 \approx x/(\Sigma\sqrt\tau)$ with $x = \ln(S/K)$,
+\begin{equation*}
+  \Gamma S^2 \approx \frac{K}{\Sigma\sqrt{\tau}}\,\varphi\!\Bigl(\frac{x}{\Sigma\sqrt\tau}\Bigr) = K\, n\bigl(x;\,\Sigma^2\tau\bigr),
+  \qquad n(x; v) \equiv \frac{1}{\sqrt{2\pi v}}\,e^{-x^2/(2v)} .
+\end{equation*}
+At inception ($x = 0$, $\tau = T$) this is $K/(\Sigma\sqrt{2\pi T}) = \nu_0/(\Sigma T)$, since $\nu_0 = S_0\sqrt{T}\varphi(d_1) \approx K\sqrt{T}/\sqrt{2\pi}$. If the underlying diffuses with volatility $\sigma$ and negligible drift, $x_t \sim \mathcal N(0, \sigma^2 t)$. The expectation of a centred normal density evaluated at a centred normal variable is again a centred normal density, with the variances added:
+\begin{equation*}
+  \mathbb{E}\bigl[\Gamma_t S_t^2\bigr] \approx K\,\mathbb{E}\bigl[n(x_t; \Sigma^2\tau)\bigr] = K\,n\bigl(0;\,\sigma^2 t + \Sigma^2(T-t)\bigr) = \frac{K}{\sqrt{2\pi\,[\sigma^2 t + \Sigma^2(T-t)]}} .
+\end{equation*}
+When $\sigma = \Sigma$ this equals $\nu_0/(\Sigma T)$ at every $t$: the rise of gamma at the strike as expiry approaches is exactly offset by the probability that the spot has moved away. When $\sigma \ne \Sigma$ the correction is a factor $\Sigma\sqrt{T}/\sqrt{\sigma^2 t + \Sigma^2(T-t)}$, which enters~\eqref{eq:gammapnl} multiplied by $(\sigma^2 - \Sigma^2)$ and therefore only at second order. This gives~\eqref{eq:vegapnl}. In the simulation the option is hedged with the market delta of each day rather than with the Black--Scholes delta at $\Sigma$; the daily mark-to-market then also contains vega times the change in implied volatility, but the option is settled at intrinsic value, so held to expiry these marks do not change the total P\&L, and~\eqref{eq:gammapnl} with the daily implied volatility in place of $\Sigma$ remains the relevant first-order description.
+
+\subsection{Second-order expansion of the dispersion P\&L}
+
+Let $\Delta\sigma_k = \sigma_k^{\text{real}} - \sigma_k^{\text{imp}}$ and $\Delta\rho = \text{RC} - \text{IC}$, and write $f_k$, $f_\rho$, $f_{k\rho}$, $f_{\rho\rho}$, $f_{kl}$ for the partial derivatives of $f(\sigma,\rho) = \sqrt{(1-\rho)D + \rho S^2}$ at the implied values. The second-order expansion of $\sigma_I^{\text{real}} - \sigma_I^{\text{imp}}$ adds to the first-order terms of Section~\ref{sec:nutshell}
+\begin{equation*}
+  \tfrac12\sum_{k,l} f_{kl}\,\Delta\sigma_k\Delta\sigma_l + \sum_k f_{k\rho}\,\Delta\sigma_k\,\Delta\rho + \tfrac12 f_{\rho\rho}\,\Delta\rho^2 .
+\end{equation*}
+Differentiating~\eqref{eq:dsdrho} and~\eqref{eq:dsdsk},
+\begin{align*}
+  f_{\rho\rho} &= -\frac{C^2}{4\sigma_I^3}, \qquad
+  f_{k\rho} = \frac{w_k\,(S - w_k\sigma_k)}{\sigma_I} - \frac{C}{2\sigma_I^2}\,f_k, \qquad
+  f_{kl} = \frac{(1-\rho)\,w_k^2\,\delta_{kl} + \rho\,w_k w_l}{\sigma_I} - \frac{f_k f_l}{\sigma_I},
+\end{align*}
+with $\delta_{kl}$ the Kronecker delta. Under the approximation $D \approx 0$ ($\sigma_I \approx \sqrt\rho\,S$, $f_k \approx \sqrt\rho\,w_k$, $C \approx S^2$) these simplify to $f_{kl}\approx 0$, $f_{k\rho} \approx w_k/(2\sqrt\rho)$ and $f_{\rho\rho} \approx -S/(4\rho^{3/2})$. For the correlation-weighted book, whose first-order exposure to member volatility is zero, the P\&L to second order is therefore
+\begin{equation}\label{eq:second}
+  \Pi_{\text{CW}} \approx v_I\Bigl[\underbrace{\frac{C}{2\sigma_I}\,(\text{IC} - \text{RC})}_{\text{premium}} \;-\; \underbrace{\frac{1}{2\sqrt{\text{IC}}}\Bigl(\sum_k w_k\Delta\sigma_k\Bigr)\Delta\rho}_{\text{vol--correlation cross term}} \;+\; \underbrace{\frac{S}{8\,\text{IC}^{3/2}}\,\Delta\rho^2}_{\text{correlation convexity}}\Bigr].
+\end{equation}
+The cross term is negative when member volatilities and correlation both rise above what was implied, which is the typical crash: index volatility then rises by more than the first-order hedge assumes. This is why the correlation-weighted book, neutral to first order, still loses a few vol points in most stress episodes (Table~\ref{tab:stress}). The convexity term is always positive: index volatility is concave in correlation, so the seller of index volatility gains from large correlation moves in either direction, holding member volatilities fixed. For the vega-neutral book the first-order residual of Proposition~\ref{prop:cw}, $(1-\sqrt{\text{IC}})\,v_I\sum_k w_k\Delta\sigma_k$, dominates the cross term in crashes, which is why it gains in 2008 and 2020.
+
+\subsection{The Fisher transform}
+
+If $\hat\rho$ is the sample correlation of $n$ pairs drawn from a bivariate normal distribution with correlation $\rho$, $\operatorname{Var}(\hat\rho) \approx (1-\rho^2)^2/n$, which depends on $\rho$ and shrinks near $\pm1$, while $z(\hat\rho) = \operatorname{atanh}(\hat\rho)$ is approximately $\mathcal N\bigl(\operatorname{atanh}(\rho),\, 1/(n-3)\bigr)$, with a variance that does not depend on $\rho$. Average correlation is not a single sample correlation, but it has the same two features (boundedness and heteroskedasticity near the bounds), so regressions in $z$ space have better-behaved errors and forecasts $\tanh(\hat z)$ stay inside $(-1, 1)$. Because $\tanh$ is concave on positive values, $\tanh(\mathbb{E}[z])$ is the median rather than the mean forecast; the difference is small at our forecast errors and slightly understates richness.
+
+\subsection{The fair strike of a correlation swap}
+
+A correlation swap with zero upfront payment has fair strike $K^* = \mathbb{E}^{\mathbb{Q}}[\text{RC}]$. Implied correlation approximates it but is not equal to it, for three reasons: (i) IC is computed from ATM volatilities, not from expected variances, and Jensen's inequality separates the two; (ii) the weights $\omega_{ij}$ in~\eqref{eq:rhobar} depend on realized volatilities, so $\mathbb{E}^{\mathbb{Q}}[\text{RC}]$ also depends on the covariance between volatilities and correlations under $\mathbb{Q}$, which is positive because both rise in crashes; (iii) contracts define RC on a fixed basket, often equally weighted. A dealer prices these differences into the margin $h$. Our simulation~\eqref{eq:cswap} therefore measures the economics of selling correlation at the option-implied level minus a margin, not the P\&L of a specific contract.
 
 \section{Simulation details}\label{app:engine}
 
 \begin{itemize}
   \item \textbf{Contract choice.} Standard monthly expiries only (no weeklies or quarterlies); expiry between 60 and 130 days, closest to 91; strike closest to spot with both call and put quoted and a positive bid; tightest spread when several roots qualify.
-  \item \textbf{Daily P\&L} of one long straddle: change in mid price, minus the hedge position times the underlying's total return net of financing, minus financing of the option premium at the 91-day zero rate. The index hedge is a futures proxy (price return plus the dividend yield implied by the forward).
+  \item \textbf{Daily P\&L} of one long straddle: equation~\eqref{eq:daily}, the change in mid price, minus the hedge position times the underlying's total return net of financing, minus financing of the option premium at the 91-day zero rate. The index hedge is a futures proxy (price return plus the dividend yield implied by the forward).
+  \item \textbf{Execution.} At entry (and at exit for the early-exit variant) options are traded at $m \pm f\,(a-b)/2$; the difference from mid is charged as a cost on the trade date. Daily marks are always at mid, so P\&L at different $f$ differs only by these costs.
   \item \textbf{Missing quotes.} A quote is valid if the ask is positive and not below the bid (a zero bid with a positive ask is a quote on an almost worthless option). A straddle without a valid quote is carried forward for up to three days and then closed at the last available price; this affects fewer than 1\% of straddles.
   \item \textbf{Corporate actions.} When OptionMetrics adjusts the strike of an option for a split, prices are rescaled to the original contract. Hedges use split-adjusted stock prices, which also handles adjustments of the deliverable (for example the 2011 Citigroup reverse split).
   \item \textbf{Settlement.} At expiry the straddle is worth its intrinsic value at the close of the last trading day; the hedge is closed against exercise at no extra cost.
@@ -788,9 +1073,33 @@ S\&P~500 index options have priced roughly 8.5 points more correlation than was 
 \end{itemize}
 A simpler valuation that prices options at OptionMetrics' standardized volatilities and ignores exit spreads gives a higher net result (0.97 vol points per tranche for a vega-neutral top-50 book) but correlates only 0.41 with the listed-contract P\&L; we use it only as a check.
 
+\section{Statistical methods}\label{app:stats}
+
+\paragraph{Ladder.} Let $\pi_{j,d}$ be the daily P\&L, per unit of index vega, of the tranche entered on date $j$, and $s_j \in [0,1]$ its size ($s_j = 1$ when trading every month). The ladder P\&L and the share of the vega budget in use on day $d$ are
+\begin{equation}\label{eq:ladder}
+  L_d = \frac13\sum_{j \in \mathcal A_d} s_j\,\pi_{j,d}, \qquad X_d = \frac13\sum_{j\in\mathcal A_d} s_j ,
+\end{equation}
+where $\mathcal A_d$ is the set of tranches alive on day $d$. Because expiries fall between 60 and 130 days, $X_d$ averages slightly above one when trading every month (1.17). Monthly ladder P\&L $L_m$ is the sum of $L_d$ over the month; ``per unit vega'' divides $\bar L$ by $\bar X$.
+
+\paragraph{Sharpe ratios.} Ladder Sharpe ratios are $\sqrt{12}\,\bar L_m/\hat s(L_m)$. Tranche Sharpe ratios use non-overlapping tranches (one entry in three) and are annualized by $\sqrt{4}$.
+
+\paragraph{Block bootstrap.} For a statistic $\theta$ of a series $x_1,\dots,x_n$, we draw $\lceil n/\ell\rceil$ blocks of $\ell = 3$ consecutive observations with replacement \citep{Kunsch1989}, concatenate them, truncate to $n$, and recompute $\theta$; with $B = 5{,}000$ draws the 95\% interval is given by the 2.5\% and 97.5\% quantiles of the bootstrap distribution. Blocks of three months preserve the dependence created by overlapping tranches.
+
+\paragraph{Sharpe-ratio differences.} For a strategy with ladder $L$ and average vega $\bar X$, the benchmark ladder $L^b$ (trading every month) is rescaled to the same average vega, $\tilde L^b = L^b\,\bar X/\bar X^b$. The difference $\Delta\text{SR} = \text{SR}(L) - \text{SR}(\tilde L^b)$ is bootstrapped with the \emph{same} block indices for both series ($B = 10{,}000$), and the one-sided $p$-value is the share of draws with $\Delta\text{SR}^* \le 0$. The drawdown ratio is $\text{MDD}(L)/\text{MDD}(\tilde L^b)$, with $\text{MDD}$ the largest peak-to-trough fall of cumulative P\&L.
+
+\paragraph{Newey--West.} For a regression $y = X\beta + \varepsilon$, the estimator is $\widehat{\operatorname{Var}}(\hat\beta) = (X'X)^{-1}\hat\Omega\,(X'X)^{-1}$ with $\hat\Omega = \hat\Gamma_0 + \sum_{l=1}^{L}\bigl(1 - \tfrac{l}{L+1}\bigr)(\hat\Gamma_l + \hat\Gamma_l')$ and $\hat\Gamma_l = \sum_t \hat\varepsilon_t\hat\varepsilon_{t-l}\,x_t x_{t-l}'$ \citep{NeweyWest1987}. We use $L = 2$ for tranche regressions and $L = 3$ for the HAR model.
+
+\paragraph{Deflated Sharpe ratio.} Following \citet{BaileyLopezdePrado2014}, for an estimated (non-annualized) Sharpe ratio $\widehat{\text{SR}}$ from $T$ observations with skewness $\gamma_3$ and kurtosis $\gamma_4$, selected among $K$ trials whose Sharpe ratios have variance $V$,
+\begin{equation*}
+  \text{DSR} = \Phi\!\left(\frac{(\widehat{\text{SR}} - \text{SR}_0)\sqrt{T-1}}{\sqrt{1 - \gamma_3\widehat{\text{SR}} + \tfrac{\gamma_4 - 1}{4}\widehat{\text{SR}}^2}}\right),
+  \qquad
+  \text{SR}_0 = \sqrt{V}\Bigl[(1-\gamma)\,\Phi^{-1}\bigl(1 - \tfrac1K\bigr) + \gamma\,\Phi^{-1}\bigl(1 - \tfrac{1}{Ke}\bigr)\Bigr],
+\end{equation*}
+where $\gamma \approx 0.5772$ is the Euler--Mascheroni constant and $\text{SR}_0$ is the expected maximum Sharpe ratio among $K$ unskilled trials. We use $K = 20$.
+
 \section{The pre-registered timing test}\label{app:prereg}
 
-Before running any of the analyses above we pre-registered, in a \ifrepolink public\else time-stamped\fi\ repository, a first version of the strategy and the criteria to keep or drop it. All parameters were estimated on 1996--2010, frozen, and the rules were evaluated once on 2011--2025. The design differed from the proposed strategy of Section~\ref{sec:timing} in four ways: a vega-neutral top-50 book, exit ten days before expiry, a cost threshold frozen at its 1996--2010 level, and a VIX filter.
+Before running any of the analyses above we pre-registered, in a \ifrepolink public\else time-stamped\fi\ repository, a first version of the strategy and the criteria to keep or drop it. All parameters were estimated on 1996--2010, frozen, and the rules were evaluated once on 2011--2025, for an investor paying the full spread. The design differed from the proposed strategy of Section~\ref{sec:timing} in four ways: a vega-neutral top-50 book, exit ten days before expiry, a cost threshold frozen at its 1996--2010 level, and a VIX filter.
 
 \paragraph{Forecast.} The HAR model of equation~\eqref{eq:har}, with a 53-trading-day target (the life of a tranche to its early exit), estimated once on the 166 entry dates whose target window ended by December 2010: $\hat a = 0.090$, $\hat b_1 = 0.226$, $\hat b_2 = 0.129$, $\hat b_3 = 0.307$, $\hat b_4 = 0.036$, in-sample RMSE 0.088.
 
@@ -808,7 +1117,7 @@ Before running any of the analyses above we pre-registered, in a \ifrepolink pub
 \begin{table}[h]
   \centering
   \small
-  \caption{Pre-registered test, 2011--2025 (vega-neutral top-50, exit ten days before expiry). Monthly ladder per unit of vega budget.}
+  \caption{Pre-registered test, 2011--2025 (vega-neutral top-50, exit ten days before expiry, investor execution). Monthly ladder per unit of vega budget.}
   \label{tab:prereg}
   \begin{tabular}{lrrrrrr}
     \toprule
@@ -822,4 +1131,4 @@ Before running any of the analyses above we pre-registered, in a \ifrepolink pub
   \end{tabular}
 \end{table}
 
-Both rules looked attractive in sample and failed out of sample (Table~\ref{tab:prereg}); they were dropped under the pre-registered criteria. Three lessons from this test shaped the analysis in the main text. First, exiting ten days before expiry doubles the spread paid and makes every version of the trade unprofitable. Second, a cost threshold frozen at 1996--2010 levels became far too high once spreads fell, so the rule almost stopped trading; Section~\ref{sec:timing} uses the cost observed on the entry day instead. Third, the machine-learning version used the exit spread of each tranche as a predictor, which is not known at entry; Section~\ref{sec:ml} corrects this.
+Both rules looked attractive in sample and failed out of sample (Table~\ref{tab:prereg}); they were dropped under the pre-registered criteria. Three lessons from this test shaped the analysis in the main text. First, exiting ten days before expiry doubles the spread paid and makes every version of the trade unprofitable for an investor. Second, a cost threshold frozen at 1996--2010 levels became far too high once spreads fell, so the rule almost stopped trading; Section~\ref{sec:timing} uses the cost observed on the entry day instead. Third, the machine-learning version used the exit spread of each tranche as a predictor, which is not known at entry; Section~\ref{sec:ml} corrects this.
