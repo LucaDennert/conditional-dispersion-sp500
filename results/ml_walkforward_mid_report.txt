@@ -1,0 +1,24 @@
+## Walk-forward ML timing, 2003-2025 (monthly ladder per unit vega budget)
+                            avg_vega  mean_month  mean_lo  mean_hi  sharpe  sh_lo  sh_hi  maxDD  worst_month  sharpe_diff      p  dd_ratio  tranches
+strategy                                                                                                                                            
+Unconditional (main trade)     1.164       0.233    0.109    0.356   0.718  0.336  1.144  7.815       -3.372        0.000  1.000     1.000       270
+ML timing: ridge               0.797       0.121    0.021    0.218   0.478  0.083  0.905  7.503       -3.235       -0.240  0.993     1.403       234
+ML timing: gbm                 0.412       0.064    0.009    0.118   0.455  0.061  0.879  3.637       -2.347       -0.263  0.963     1.316       208
+
+## Out-of-sample forecast quality
+{
+ "ridge": {
+  "oos_corr_pred_actual": -0.119,
+  "slope": -0.214,
+  "t": -2.01,
+  "oos_R2_vs_zero": -0.449,
+  "share_traded": 0.959
+ },
+ "gbm": {
+  "oos_corr_pred_actual": -0.054,
+  "slope": -0.103,
+  "t": -0.73,
+  "oos_R2_vs_zero": -0.319,
+  "share_traded": 0.852
+ }
+}

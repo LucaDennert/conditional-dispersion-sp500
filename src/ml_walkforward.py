@@ -27,7 +27,9 @@ GBM = dict(n_estimators=200, max_depth=2, learning_rate=0.05, subsample=0.8, ran
 FEATS = ["richness", "ic91", "ic_slope", "vix", "vp", "skew", "iv_disp", "entry_cost"]
 
 
-def main(data: Path, res: Path):
+def main(data: Path, res: Path, fs: float = 1.0):
+    """fs = fraction of the quoted half-spread paid (0 = mid, 1 = investor)."""
+    feats = FEATS if fs > 0 else [c for c in FEATS if c != "entry_cost"]   # at mid the cost is zero
     T = pickle.load(open(data / "tranches_expiry.pkl", "rb"))
     sig = pd.read_pickle(data / "signals_monthly.pkl")
     spx = pd.read_pickle(data / "spx_daily.pkl")
@@ -37,11 +39,11 @@ def main(data: Path, res: Path):
     sqrt_ic = lambda t: float(np.sqrt(max(sig.ic.get(t, np.nan), 0.0)))
     X = f[["ic91", "ic_slope", "vix", "vp", "skew", "iv_disp"]].copy()
     X["richness"] = fc.richness
-    X["entry_cost"] = entry_costs(T, 20, sqrt_ic)
-    X = X[FEATS].dropna()
-    y = pd.Series({t: T.daily(t, top=20, long_mult=sqrt_ic(t)).sum() for t in T.entries()})
+    X["entry_cost"] = fs * entry_costs(T, 20, sqrt_ic)
+    X = X[feats].dropna()
+    y = pd.Series({t: T.daily(t, top=20, long_mult=sqrt_ic(t), spread_mult=fs).sum() for t in T.entries()})
     ex = pd.Series({t: T.E[t]["dates"][-1] for t in T.entries()})
-    d = X.join(y.rename("y")).join(ex.rename("exit")).dropna(subset=FEATS)
+    d = X.join(y.rename("y")).join(ex.rename("exit")).dropna(subset=feats)
 
     preds = {"ridge": {}, "gbm": {}}
     ms = {"ridge": {}, "gbm": {}}
@@ -51,8 +53,8 @@ def main(data: Path, res: Path):
         te = d[(d.index >= y0) & (d.index < pd.Timestamp(f"{Y + 1}-01-01"))]
         if len(tr) < 48 or te.empty:
             continue
-        mu, sd = tr[FEATS].mean(), tr[FEATS].std()
-        Xtr, Xte = ((tr[FEATS] - mu) / sd).values, ((te[FEATS] - mu) / sd).values
+        mu, sd = tr[feats].mean(), tr[feats].std()
+        Xtr, Xte = ((tr[feats] - mu) / sd).values, ((te[feats] - mu) / sd).values
         # inner CV for lambda: validate on the last 3 years of the training window, one year at a time
         best, best_l = np.inf, 1.0
         for lam in GRID:
@@ -76,14 +78,14 @@ def main(data: Path, res: Path):
                 ms[name][t] = m
     out_rows = []
     a, b = "2003-01-01", "2025-08-29"
-    Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=sqrt_ic)
+    Db, Xb, nb = ladder_daily(T, None, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs)
     r0 = evaluate(Db, Xb, Db, Xb, "Unconditional (main trade)"); r0["tranches"] = nb
     out_rows.append(r0)
     diag = {}
     for name in ["ridge", "gbm"]:
         p = pd.Series(preds[name]); m = pd.Series(ms[name])
         size = (p / m.where(m > 0)).clip(lower=0, upper=1).fillna(0.0)
-        D, Xx, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sqrt_ic)
+        D, Xx, n = ladder_daily(T, size, a, b, cal, top=20, long_mult=sqrt_ic, spread_mult=fs)
         r = evaluate(D, Xx, Db, Xb, f"ML timing: {name}"); r["tranches"] = n
         out_rows.append(r)
         j = pd.DataFrame({"p": p, "y": y}).dropna()
@@ -94,10 +96,10 @@ def main(data: Path, res: Path):
     tab = pd.DataFrame(out_rows).set_index("strategy")
     txt = ("## Walk-forward ML timing, 2003-2025 (monthly ladder per unit vega budget)\n" + tab.round(3).to_string()
            + "\n\n## Out-of-sample forecast quality\n" + json.dumps(diag, indent=1))
-    (res / "ml_walkforward_report.txt").write_text(txt + "\n")
-    pickle.dump({"tab": tab, "diag": diag}, open(data / "ml_walkforward_out.pkl", "wb"))
+    (res / ("ml_walkforward_report.txt" if fs == 1.0 else "ml_walkforward_mid_report.txt")).write_text(txt + "\n")
+    pickle.dump({"tab": tab, "diag": diag}, open(data / ("ml_walkforward_out.pkl" if fs == 1.0 else "ml_walkforward_mid_out.pkl"), "wb"))
     print(txt)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3]) if len(sys.argv) > 3 else 1.0)
