@@ -31,7 +31,7 @@ This paper studies the trade from three points of view: the researcher who wants
   \item \textbf{The index volatility premium survives costs, the correlation premium does not.} A short SPX straddle earns 1.86 at mid and 1.35 with all costs, because index options and index futures are cheap to trade. The part of the premium that is specific to correlation is earned only by whoever trades close to mid.
   \item \textbf{Correlation-weighting is the theory-motivated fix.} A first-order expansion of index volatility (Section~\ref{sec:nutshell}) shows that a vega-neutral book is long the \emph{level} of volatility and that the vega of the long leg that isolates correlation is $\sqrt{\text{IC}}$ times the index vega. At mid it halves the drawdown (7.5 against 16.1); with all costs it saves 0.7 vol points per tranche, because it trades fewer single-stock options and hedges.
   \item \textbf{Tails are the reason to trade dispersion rather than naked index volatility.} Selling SPX straddles lost 24--25 vol points per unit of vega budget in each of the 2008 and 2020 crashes. At mid the correlation-weighted trade made $+0.3$ in the Lehman window and lost 2.2 in Covid; per unit of expected shortfall it earns almost twice as much as the short straddle.
-  \item \textbf{Timing does not rescue the trade.} The simplest rules, trading only when implied correlation is above its historical mean or 75th percentile, or above the historical distribution of realized correlation, do not beat trading every month at mid (Sharpe 0.91, 0.39 and 1.02 against 1.01). With all costs, trading only above the historical mean turns a losing trade into a break-even one (Sharpe 0.04 against $-0.17$, $p = 0.10$), because high-correlation months pay the costs and low ones do not; it is not significant. Sizing by richness and walk-forward machine-learning forecasts do no better.
+  \item \textbf{Timing does not rescue the trade.} The simplest rules, trading only when implied correlation is above its historical mean or 75th percentile, or above the historical distribution of realized correlation, do not beat trading every month at mid (Sharpe 0.91, 0.39 and 1.02 against 1.01). With all costs, trading only above the historical mean turns a losing trade into a break-even one (Sharpe 0.04 against $-0.17$, $p = 0.10$), because high-correlation months pay the costs and low ones do not; it is not significant. Sizing by richness, whether the forecast of realized correlation comes from a HAR model or an EWMA, and walk-forward machine-learning forecasts do no better.
   \item \textbf{For correlation swaps, the level of implied correlation does matter.} A simulated short correlation swap would have broken even at a dealer margin of 8.5 correlation points, but only 4.8 since 2020. Selling only when implied correlation is above its historical 75th percentile raises the average payoff from 7.2 to 13.1 points, cuts the share of losing swaps from 21\% to 10\% and halves the worst loss, without any look-ahead.
 \end{itemize}
 
@@ -588,6 +588,26 @@ Across split years (2005, 2008, 2011, 2015) the strategy does better than tradin
   \item \textbf{Rich months are dangerous months.} Richness is highest after volatility spikes, which is when buying single-stock volatility is most expensive (Section~\ref{sec:risk}).
 \end{enumerate}
 The same signal does predict the payoff of a correlation swap (Section~\ref{sec:cswap}), which pays correlation without the single-stock noise.
+
+\subsection{Robustness: an EWMA forecast of realized correlation}\label{sec:ewma}
+
+A natural question is whether a simpler or faster forecast would do better than the HAR model. The standard choice on trading desks is an exponentially weighted moving average (EWMA, as in RiskMetrics). For the index and for every member we update the variance of daily log returns as
+\begin{equation}\label{eq:ewma}
+  \hat\sigma^2_{t} = \lambda\,\hat\sigma^2_{t-1} + (1-\lambda)\,r_t^2 ,
+\end{equation}
+annualize, and plug the EWMA volatilities and the previous month-end weights into equation~\eqref{eq:avgcorr}. This gives an EWMA average correlation $\mathrm{RC}^{\mathrm{EWMA}}_t(\lambda)$, which reacts faster than a rolling window and weighs recent days more; its half-life is 11, 23 and 46 trading days for $\lambda = 0.94$, $0.97$ and $0.985$. We use it in two ways: \emph{raw}, $\widehat{\mathrm{RC}}_t = \mathrm{RC}^{\mathrm{EWMA}}_t$, with the forecast error measured on past forecasts whose target had already been realized; and \emph{EWMA + IC}, a walk-forward regression $z(\mathrm{RC}_{t\to t+63}) = a + b\,z(\mathrm{RC}^{\mathrm{EWMA}}_t) + c\,z(\mathrm{IC}_t)$ estimated exactly as~\eqref{eq:har}.
+
+\input{tables/tab_ewma_acc}
+
+\input{tables/tab_ewma_strat}
+
+Tables~\ref{tab:ewma_acc} and~\ref{tab:ewma_strat} give three results.
+\begin{itemize}
+  \item \textbf{A raw EWMA is a worse forecast than the HAR model.} Its out-of-sample error is 12.8--13.7 correlation points, against 11.4 for the HAR model and 13.5 for the naive trailing 63-day correlation. An EWMA extrapolates the current level of correlation, while realized correlation mean-reverts over a three-month horizon; the faster the decay, the larger the error.
+  \item \textbf{Richness from a raw EWMA barely predicts the premium} (slope 0.14--0.18, $t \le 1.7$, against 0.58 and $t = 4.6$ for the HAR richness). Most of the predictive content comes from implied correlation itself: once IC is added to the EWMA in a walk-forward regression, the error falls to 11.2--11.4 points and the slope rises to 0.61--0.67 ($t$ 4.8--5.5), slightly better than the HAR model.
+  \item \textbf{The strategy does not improve.} At mid, raw EWMA richness gives Sharpe ratios of 0.73--0.80 and EWMA + IC 0.87, against 0.87 for the HAR richness and 0.96 for trading every month. With all costs the fastest EWMA ($\lambda = 0.94$) breaks even (Sharpe 0.03, $\Delta$SR $= +0.18$, $p = 0.12$); no version is significantly better than the HAR richness or than trading every month.
+\end{itemize}
+The forecasting model is therefore not the bottleneck. Even a better forecast of realized correlation leaves the tranche P\&L dominated by the realized gamma of the single-stock legs, as explained above.
 
 \begin{desk}
 \textbf{Market makers:} at mid the hurdle is zero and the strategy trades almost every month; it earns no more per unit of risk than trading every month, so there is no reason to time the book. \textbf{Investors:} with all costs, the hurdle is a useful filter: it keeps the book out of months, and years, in which costs exceed the expected premium, and cuts the drawdown by three-quarters. It does not turn the trade into a profitable one.

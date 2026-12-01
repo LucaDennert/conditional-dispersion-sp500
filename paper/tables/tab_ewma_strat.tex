@@ -1,0 +1,26 @@
+\begin{table}[t]
+  \centering
+  \small
+  \caption{The richness strategy of Section~\ref{sec:timing} (correlation-weighted, top-20, continuous sizing) with each forecast, April 2000--August 2025, at mid (no costs) and with all costs. $\Delta$SR and $p$ as in Table~\ref{tab:rich}.}
+  \label{tab:ewma_strat}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llrrcrrr}
+    \toprule
+    Costs & Forecast & Traded & Vega & Sharpe [95\% CI] & Max DD & $\Delta$SR & $p$ \\
+    \midrule
+    Mid (no costs) & HAR, walk-forward (paper) & 89\% & 0.80 & 0.87 [0.52, 1.24] & 6.5 & $-$0.09 & 0.80 \\
+     & EWMA, $\lambda = 0.94$ & 81\% & 0.66 & 0.80 [0.43, 1.17] & 4.7 & $-$0.16 & 0.95 \\
+     & EWMA, $\lambda = 0.97$ & 84\% & 0.68 & 0.77 [0.39, 1.15] & 5.6 & $-$0.19 & 0.96 \\
+     & EWMA, $\lambda = 0.985$ & 82\% & 0.66 & 0.73 [0.34, 1.12] & 7.1 & $-$0.23 & 0.98 \\
+     & EWMA ($\lambda = 0.97$) + IC, walk-forward & 90\% & 0.84 & 0.86 [0.52, 1.24] & 6.6 & $-$0.09 & 0.82 \\
+     & Every month (benchmark) & 100\% & 1.17 & 0.96 [0.58, 1.34] & 7.5 &  &  \\
+    \midrule
+    All costs & HAR, walk-forward (paper) & 67\% & 0.43 & $-$0.02 [$-$0.39, 0.36] & 8.3 & +0.13 & 0.21 \\
+     & EWMA, $\lambda = 0.94$ & 57\% & 0.39 & 0.03 [$-$0.32, 0.37] & 6.9 & +0.18 & 0.12 \\
+     & EWMA, $\lambda = 0.97$ & 56\% & 0.36 & $-$0.10 [$-$0.47, 0.26] & 11.2 & +0.05 & 0.37 \\
+     & EWMA, $\lambda = 0.985$ & 56\% & 0.31 & $-$0.14 [$-$0.51, 0.25] & 11.3 & +0.02 & 0.47 \\
+     & EWMA ($\lambda = 0.97$) + IC, walk-forward & 71\% & 0.50 & $-$0.06 [$-$0.43, 0.31] & 11.9 & +0.09 & 0.27 \\
+     & Every month (benchmark) & 100\% & 1.17 & $-$0.15 [$-$0.53, 0.22] & 36.5 &  &  \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

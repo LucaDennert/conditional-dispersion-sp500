@@ -23,6 +23,7 @@ Sharpe ratios of the monthly ladder.
 - **Tails.** In the Lehman and Covid windows the correlation-weighted trade made +0.3 and −2.2 vol points per unit of vega budget at mid. A short SPX straddle lost 24 and 23.
 - **Simple level rules** (IC above its historical mean or 75th percentile, or above the historical median or 75th percentile of realized correlation): no improvement at mid (Sharpe 0.91, 0.39, 1.02, 0.93 vs 1.01 every month). With all costs the historical-mean rule breaks even (Sharpe 0.04 vs −0.17, p = 0.10).
 - **Proposed strategy** (richness sizing with a cost hurdle): Sharpe 0.87 at mid (0.96 every month); with all costs −0.02 (−0.15 every month), not significant.
+- **EWMA forecast of realized correlation** (λ = 0.94, 0.97, 0.985): worse than HAR on its own (RMSE 12.8–13.7 vs 11.4 corr. points); EWMA + IC matches HAR (Sharpe 0.87 at mid); no variant is significantly better with all costs.
 - **Machine learning.** Walk-forward ridge regression and gradient boosting fail out of sample.
 - **Correlation swaps.** Break-even dealer margin 8.5 correlation points (4.8 since 2020). Selling only when IC exceeds its historical 75th percentile raises the average payoff from 7.2 to 13.1 and halves the worst loss.
 - **Pre-registered timing test (2011–2025).** Dropped; see `results/kill_test_report.txt`.
@@ -48,6 +49,7 @@ Run from the repository root with `DATA` = working-data folder and `RAW` = raw W
 | P&L engine | `src/listed_engine.py DATA [exit10\|expiry]`, `src/tranches.py`, `src/ladder.py` | daily P&L per straddle and tranche |
 | Basic trade, costs, tails, stress | `src/basic_trade.py` | `results/basic_trade_report.txt` |
 | Proposed (richness) strategy | `src/richness.py`, `src/proposed_strategy.py` | `results/richness_report.txt`, `results/proposed_strategy.json` |
+| EWMA forecast robustness | `src/ewma_forecast.py` | `results/ewma_forecast_report.txt` |
 | Hedge bid/ask spread | `src/hedge_spread.py DATA RAW` | column `hsp` in the engine legs |
 | Tables at mid and with all costs, cost decomposition, figures | `src/mid_tables.py`, `src/mid_figures.py`, `src/paper_tables.py` | `results/mid_tables_report.txt`, `results/key_numbers.json`, `paper/tables/` |
 | Level rules (IC vs historical IC / RC thresholds) | `src/ic_threshold.py` | `results/ic_threshold_report.txt` |

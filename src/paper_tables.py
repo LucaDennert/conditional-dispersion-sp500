@@ -299,6 +299,40 @@ def main(data: Path, paper: Path, res: Path):
     K["ml"] = {"mid": ml0["tab"].round(3).to_dict("index"), "all": ml1["tab"].round(3).to_dict("index"),
                "diag_mid": ml0["diag"], "diag_all": ml1["diag"]}
 
+    # ---------------- EWMA forecast (robustness of the richness signal)
+    ew = pickle.load(open(data / "ewma_forecast_out.pkl", "rb"))
+    acc, st = ew["accuracy"], ew["strategy"]
+    names = {"HAR (paper)": "HAR, walk-forward (paper)", "Naive: trailing 63-day RC": "Naive: trailing 63-day RC",
+             "EWMA 0.94, raw": "EWMA, $\\lambda = 0.94$", "EWMA 0.97, raw": "EWMA, $\\lambda = 0.97$",
+             "EWMA 0.985, raw": "EWMA, $\\lambda = 0.985$", "EWMA 0.94 + IC": "EWMA ($\\lambda = 0.94$) + IC, walk-forward",
+             "EWMA 0.97 + IC": "EWMA ($\\lambda = 0.97$) + IC, walk-forward", "EWMA 0.985 + IC": "EWMA ($\\lambda = 0.985$) + IC, walk-forward"}
+    body = []
+    for k, r in acc.iterrows():
+        body.append(" & ".join([names[k], n(100 * r.oos_rmse, 1), n(100 * r.bias, 1, sign=True), n(r.corr_fcst_rc),
+                                n(100 * r.mean_richness, 1), f"{n(r.slope_premium_on_richness)} ({n(r.t_slope_nw, 1)})", n(r.r2)]) + " \\\\")
+    (out / "tab_ewma_acc.tex").write_text(wrap(
+        "Forecasts of the correlation realized over the next 63 trading days, out of sample, April 2000--August 2025 "
+        f"({int(acc.n.iloc[0])} months). RMSE, bias (realized minus forecast) and mean richness in correlation points. "
+        "Last columns: regression of the realized premium IC $-$ RC on richness IC $-\\widehat{\\mathrm{RC}}$, Newey--West "
+        "$t$-statistic with three lags.",
+        "tab:ewma_acc", "lrrrrcr",
+        "Forecast & RMSE & Bias & Corr.\\ with RC & Mean richness & Slope ($t$) & $R^2$ \\\\", body))
+    body = []
+    for lab, title in [("mid", "Mid (no costs)"), ("all costs", "All costs")]:
+        b0 = st.loc[(lab, "-")]
+        for k in ["HAR (paper)", "EWMA 0.94, raw", "EWMA 0.97, raw", "EWMA 0.985, raw", "EWMA 0.97 + IC"]:
+            r = st.loc[(lab, k)]
+            body.append(" & ".join([title if k == "HAR (paper)" else "", names[k], pct(r.months_traded), n(r.avg_vega),
+                                    ci(r.sharpe, r.sh_lo, r.sh_hi), n(r.maxDD, 1), n(r.sharpe_diff, 2, sign=True), n(r.p)]) + " \\\\")
+        body.append(" & ".join(["", "Every month (benchmark)", "100\\%", n(b0.avg_vega), ci(b0.sharpe, b0.sh_lo, b0.sh_hi), n(b0.maxDD, 1), "", ""]) + " \\\\")
+        if lab == "mid":
+            body.append("\\midrule")
+    (out / "tab_ewma_strat.tex").write_text(wrap(
+        "The richness strategy of Section~\\ref{sec:timing} (correlation-weighted, top-20, continuous sizing) with each "
+        "forecast, April 2000--August 2025, at mid (no costs) and with all costs. $\\Delta$SR and $p$ as in Table~\\ref{tab:rich}.",
+        "tab:ewma_strat", "llrrcrrr", "Costs & Forecast & Traded & Vega & Sharpe [95\\% CI] & Max DD & $\\Delta$SR & $p$ \\\\", body))
+    K["ewma"] = {"accuracy": acc.round(4).to_dict("index"), "strategy": {str(k): v for k, v in st.round(3).to_dict("index").items()}}
+
     # ---------------- 2003-2025 all-in summary (robustness to the pre-2003 hedge-spread regime)
     T = pickle.load(open(data / "tranches_expiry.pkl", "rb"))
     sig = pd.read_pickle(data / "signals_monthly.pkl")
