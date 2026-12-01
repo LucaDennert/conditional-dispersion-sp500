@@ -67,7 +67,7 @@ def main(data: Path, paper: Path, res: Path):
     for key, title in [("vn", "Panel A: vega-neutral (textbook)"), ("cw", "Panel B: correlation-weighted (long leg $\\times\\sqrt{\\text{IC}}$)")]:
         body.append(f"\\multicolumn{{10}}{{l}}{{\\textit{{{title}}}}} \\\\")
         for per, r in bp.iterrows():
-            row = [per.replace("-", "--"), f"{int(r.n)}",
+            row = [per.replace("-", "--").replace("Excl.", "Full sample excl."), f"{int(r.n)}",
                    ci(r[f"{key}_mid"], r[f"{key}_mid_lo"], r[f"{key}_mid_hi"]), n(r[f"{key}_mid_sh"]), pct(r[f"{key}_mid_hit"]),
                    ci(r[f"{key}_investor"], r[f"{key}_investor_lo"], r[f"{key}_investor_hi"]), n(r[f"{key}_investor_sh"]),
                    n(r[f"{key}_mid"] - r[f"{key}_investor"]),
@@ -79,7 +79,7 @@ def main(data: Path, paper: Path, res: Path):
         "The basic trade on listed contracts: short SPX straddle, long straddles on the top-20 members, delta-hedged daily, "
         "held to expiry. Mean P\\&L per tranche in vol points per unit of vega, 95\\% block-bootstrap CIs in brackets. "
         + COSTS_NOTE + " ``Costs'' is the difference. Sharpe ratios annualized from non-overlapping tranches; ``Hit'' is the "
-        "share of profitable tranches at mid. Short and long legs at mid.",
+        "share of profitable tranches at mid. Short and long legs at mid. ``Full sample excl. 1996--2000'' covers 2001--2025.",
         "tab:basic", "lrcrrcrrrr",
         "& & \\multicolumn{3}{c}{Mid (no costs)} & \\multicolumn{2}{c}{All costs} & & \\multicolumn{2}{c}{Legs at mid} \\\\ "
         "\\cmidrule(lr){3-5}\\cmidrule(lr){6-7}\\cmidrule(lr){9-10} Period & Tranches & Mean [95\\% CI] & Sharpe & Hit & Mean [95\\% CI] & Sharpe & Costs & Short & Long \\\\",
@@ -332,6 +332,35 @@ def main(data: Path, paper: Path, res: Path):
         "forecast, April 2000--August 2025, at mid (no costs) and with all costs. $\\Delta$SR and $p$ as in Table~\\ref{tab:rich}.",
         "tab:ewma_strat", "llrrcrrr", "Costs & Forecast & Traded & Vega & Sharpe [95\\% CI] & Max DD & $\\Delta$SR & $p$ \\\\", body))
     K["ewma"] = {"accuracy": acc.round(4).to_dict("index"), "strategy": {str(k): v for k, v in st.round(3).to_dict("index").items()}}
+
+    # ---------------- historical P&L at today's costs, with and without 1996-2000
+    tcp = pickle.load(open(data / "today_costs_out.pkl", "rb"))
+    tt, tc = tcp["table"], tcp["today_costs"]
+    lab = {"Full sample, 1996-2025": "Full sample, 1996--2025", "Excluding 1996-2000 (2001-2025)": "Excluding 1996--2000 (2001--2025)",
+           "1996-2000 only": "1996--2000 only", "2011-2025": "2011--2025"}
+    body = []
+    for k, (strat, title) in enumerate([("Dispersion, correlation-weighted", "Panel A: dispersion, correlation-weighted"),
+                                        ("Dispersion, vega-neutral", "Panel B: dispersion, vega-neutral"),
+                                        ("Short SPX straddle alone", "Panel C: short SPX straddle alone")]):
+        if k:
+            body.append("\\midrule")
+        body.append(f"\\multicolumn{{7}}{{l}}{{\\textit{{{title}}}}} \\\\")
+        for per, r in tt.loc[strat].iterrows():
+            body.append(" & ".join([lab[per], f"{int(r.n)}", ci(r.mid, r.mid_lo, r.mid_hi), ci(r["hist"], r.hist_lo, r.hist_hi),
+                                    ci(r.today, r.today_lo, r.today_hi), n(r.today_sh), n(r.mid - r.today)]) + " \\\\")
+    (out / "tab_today.tex").write_text(wrap(
+        "Historical P\\&L charged at today's costs. Mean P\\&L per tranche (vol points per unit of vega), top-20 names, held to "
+        "expiry, 95\\% block-bootstrap CIs. \\emph{Mid}: no transaction costs. \\emph{Historical costs}: all costs as paid at the "
+        "time (Table~\\ref{tab:basic}). \\emph{Today's costs}: every tranche keeps its own mid P\\&L and traded hedge notional, "
+        f"but pays the median spreads of 2023--2025 entries: option half-spread {tc['hs_stk']:.2f} vol points for the stock "
+        f"straddles and {tc['hs_spx']:.3f} for the SPX straddle; hedge half-spread {1e4 * tc['hsr_stk']:.2f}\\,bp for stocks and "
+        f"{1e4 * tc['hsr_spx']:.2f}\\,bp for the index; the same hedge fees as before. Sharpe ratio of the today's-costs P\\&L "
+        "annualized from non-overlapping tranches; the last column is today's total cost.",
+        "tab:today", "lrcccrr",
+        "& & & & \\multicolumn{2}{c}{Today's costs} & \\\\ \\cmidrule(lr){5-6} Period & Tranches & Mid (no costs) & "
+        "Historical costs & Mean [95\\% CI] & Sharpe & Costs \\\\", body))
+    K["today_costs"] = {"costs": {k: float(v) for k, v in tc.items()},
+                        "table": {f"{a} | {b}": v for (a, b), v in tt.round(3).to_dict("index").items()}}
 
     # ---------------- 2003-2025 all-in summary (robustness to the pre-2003 hedge-spread regime)
     T = pickle.load(open(data / "tranches_expiry.pkl", "rb"))

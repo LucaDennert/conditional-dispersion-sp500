@@ -22,6 +22,8 @@ Sharpe ratios of the monthly ladder.
 - **Costs.** Per correlation-weighted tranche: hedge fees 0.14, hedge spread 0.73 (2.32 in 1996–2002, 0.24 from 2003), option spread 0.67. About 1.5 vol points in total, as much as the premium the trade earns at mid. Over 2003–2025 alone: 0.84 at mid, −0.08 with all costs.
 - **Tails.** In the Lehman and Covid windows the correlation-weighted trade made +0.3 and −2.2 vol points per unit of vega budget at mid. A short SPX straddle lost 24 and 23.
 - **Simple level rules** (IC above its historical mean or 75th percentile, or above the historical median or 75th percentile of realized correlation): no improvement at mid (Sharpe 0.91, 0.39, 1.02, 0.93 vs 1.01 every month). With all costs the historical-mean rule breaks even (Sharpe 0.04 vs −0.17, p = 0.10).
+- **1996–2000 is an outlier**: the correlation-weighted trade earned 3.98 per tranche at mid then, 0.75–0.99 in every later sub-period; excluding it, 0.85 at mid.
+- **Historical P&L at today's costs** (2023–2025 median spreads, same fees): correlation-weighted 0.80 per tranche over 1996–2025, but 0.28 (CI −0.03 to 0.61, not significant) excluding 1996–2000.
 - **Proposed strategy** (richness sizing with a cost hurdle): Sharpe 0.87 at mid (0.96 every month); with all costs −0.02 (−0.15 every month), not significant.
 - **EWMA forecast of realized correlation** (λ = 0.94, 0.97, 0.985): worse than HAR on its own (RMSE 12.8–13.7 vs 11.4 corr. points); EWMA + IC matches HAR (Sharpe 0.87 at mid); no variant is significantly better with all costs.
 - **Machine learning.** Walk-forward ridge regression and gradient boosting fail out of sample.
@@ -50,6 +52,7 @@ Run from the repository root with `DATA` = working-data folder and `RAW` = raw W
 | Basic trade, costs, tails, stress | `src/basic_trade.py` | `results/basic_trade_report.txt` |
 | Proposed (richness) strategy | `src/richness.py`, `src/proposed_strategy.py` | `results/richness_report.txt`, `results/proposed_strategy.json` |
 | EWMA forecast robustness | `src/ewma_forecast.py` | `results/ewma_forecast_report.txt` |
+| Historical P&L at today's costs | `src/today_costs.py` | `results/today_costs_report.txt` |
 | Hedge bid/ask spread | `src/hedge_spread.py DATA RAW` | column `hsp` in the engine legs |
 | Tables at mid and with all costs, cost decomposition, figures | `src/mid_tables.py`, `src/mid_figures.py`, `src/paper_tables.py` | `results/mid_tables_report.txt`, `results/key_numbers.json`, `paper/tables/` |
 | Level rules (IC vs historical IC / RC thresholds) | `src/ic_threshold.py` | `results/ic_threshold_report.txt` |

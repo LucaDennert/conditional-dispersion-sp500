@@ -58,7 +58,7 @@ def main(data: Path, raw: Path, res: Path):
 
     # 1. by period
     rows = []
-    for name, (a, b) in PERIODS.items():
+    for name, (a, b) in list(PERIODS.items()) + [("Excl. 1996-2000", ("2001", "2025"))]:
         r = {"period": name}
         for k in ["vn", "cw"]:
             for lab in FS:
